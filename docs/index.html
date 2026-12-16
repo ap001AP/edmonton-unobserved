@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<!--
+  File:    docs/index.html
+  Project: Edmonton, Unobserved
+  Purpose: Draw Edmonton's real power circuits as a quantum haze that sharpens
+           into lines wherever the viewer looks.
+  Input:   docs/data/circuits.json, docs/data/meta.json
+  Run:     From the project root in R, servr::httd("docs")
+  Real:    Line positions, overhead or underground, voltage, km totals, and the
+           places where lines cross the traced river.
+  Imagined: The haze, the moving pulses, the waves, and how the blackout spreads.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Edmonton, Unobserved</title>
+<meta name="claude:search" content="An interactive WebGL map of Edmonton's real power circuits shown as a quantum cloud. Moving the pointer collapses violet haze into glowing overhead and underground lines. Clicking sends a measurement ripple, holding spreads a blackout along the lines and over the river crossings, and scrolling zooms. Dark, full-screen particle visualization.">
+<style>
+:root{color-scheme:dark;--bg:#060911;--ink:#f1f5f9;--soft:#a9b6ca;--cyan:#00f5d4;--pink:#ff6ec7;--amber:#fee440}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Space Grotesk",system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+header,#read,#key,footer{position:fixed;pointer-events:none;text-shadow:0 0 12px #060911,0 0 4px #060911}
+header{left:24px;top:20px;max-width:min(400px,calc(100% - 48px))}
+h1{font-size:clamp(28px,4.4vw,46px);line-height:1.05;margin:0 0 8px;font-weight:600;letter-spacing:-.02em}
+p{margin:0;color:var(--soft)}
+#key{right:24px;top:24px;text-align:right;font-size:15px;line-height:1.35;color:var(--soft)}
+#key b{display:block;font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+#key div+div{margin-top:12px}
+#over b{color:var(--cyan)}#under b{color:var(--pink)}
+#read{left:24px;bottom:84px}
+#read b{display:block;font-size:30px;line-height:1.1;font-weight:600;font-variant-numeric:tabular-nums}
+#read span{color:var(--soft);font-size:15px}
+footer{left:24px;right:24px;bottom:20px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button{pointer-events:auto;min-width:44px;min-height:44px;padding:0 18px;border-radius:22px;border:1px solid #2b3d60;background:#0d1526;color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
+.z{padding:0;font-size:22px;line-height:1}
+button[aria-pressed=true]{background:var(--cyan);border-color:var(--cyan);color:#04120f}
+button:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
+small{font-size:13px;line-height:1.35;color:var(--soft);margin-left:auto;max-width:440px;text-align:right;padding:6px 10px;border-radius:10px;background:rgba(6,9,17,.78)}
+@media(max-width:900px){small{margin:0;width:100%;max-width:none;text-align:left}#read{bottom:132px}}
+@media(max-width:600px){header,#read,footer{left:16px;right:16px}header{top:16px}#key{right:auto;left:16px;top:112px;text-align:left;display:flex;gap:20px;font-size:13px}#key b{font-size:17px}#key div+div{margin:0}footer{bottom:12px;gap:8px}button{padding:0 13px}.z{display:none}small{padding:0;background:none}#read{bottom:132px}}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+<canvas id="c" aria-label="Particle map of Edmonton that sharpens into power lines wherever you point"></canvas>
+<header>
+  <h1>Edmonton, Unobserved</h1>
+  <p id="hint">Gathering the city's power lines.</p>
+</header>
+<div id="key" hidden>
+  <div id="over"><b></b>overhead</div>
+  <div id="under"><b></b>underground</div>
+</div>
+<div id="read" hidden><span>Where is the power?</span><b id="val"></b></div>
+<footer>
+  <button id="slit" aria-pressed="false">River slits</button>
+  <button id="all" aria-pressed="false">Observe everything</button>
+  <button id="in" class="z" aria-label="Zoom in">+</button>
+  <button id="out" class="z" aria-label="Zoom out">−</button>
+  <small>Real line locations: EPCOR, via Edmonton Open Data. The river is approximate. Haze, pulses and blackout are imagined.</small>
+</footer>
+<script>
+{
+const $=id=>document.getElementById(id),cv=$('c'),hint=t=>{$('hint').textContent=t};
+const gl=cv.getContext('webgl',{antialias:false,alpha:false});
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const UNIT=14500,SPAN=3.2,START='The grid is everywhere at once until you look at it.';
+let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+
+const start=(records,meta)=>{
+const classes=meta.classes,river=meta.river.map(p=>[p[0]/UNIT,p[1]/UNIT]),slits=meta.crossings.map(p=>[p[0]/UNIT,p[1]/UNIT]);
+const km=s=>classes.filter(c=>c.service===s).reduce((a,c)=>a+c.km,0),over=km('overhead'),under=km('underground'),share=Math.round(100*under/(over+under));
+const fmt=n=>Math.round(n).toLocaleString('en-CA')+' km';
+$('over').firstChild.textContent=fmt(over);$('under').firstChild.textContent=fmt(under);$('key').hidden=$('read').hidden=false;
+
+const G=512,LINE=10,LAND=50,WATER=255,cost=new Uint8Array(G*G).fill(LAND);
+const clampCell=v=>Math.max(0,Math.min(G-1,((v/SPAN+.5)*G)|0)),cell=(x,y)=>clampCell(y)*G+clampCell(x);
+const along=(a,b,step,f)=>{const L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(L/step));for(let i=0;i<=n;i++)f(a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n)};
+for(let i=1;i<river.length;i++)along(river[i-1],river[i],.003,(x,y)=>{for(let a=-2;a<3;a++)for(let b=-2;b<3;b++)if(a*a+b*b<6)cost[cell(x+a*SPAN/G,y+b*SPAN/G)]=WATER});
+
+const small=Math.min(innerWidth,innerHeight)<600,gap=(small?95:52)/UNIT,pts=[],wires=[];let carry=0;
+for(const r of records){
+  let x=r[1]/UNIT,y=r[2]/UNIT;
+  for(let i=3;i<r.length;i+=2){
+    const X=x+r[i]/UNIT,Y=y+r[i+1]/UNIT,L=Math.hypot(X-x,Y-y);
+    wires.push(x,y,X,Y,r[0]);
+    along([x,y],[X,Y],.004,(a,b)=>{cost[cell(a,b)]=LINE});
+    for(let s=gap-carry;s<=L;s+=gap)pts.push([x+(X-x)*s/L,y+(Y-y)*s/L,r[0]]);
+    carry=(carry+L)%gap;x=X;y=Y;
+  }
+}
+const homes=Int32Array.from(pts,p=>cell(p[0],p[1]));
+
+const reach=at=>{
+  const s=cell(at[0],at[1]),Q=[[s]],best=new Int32Array(G*G).fill(1e9),N8=[[-1,0,1],[1,0,1],[0,-1,1],[0,1,1],[-1,-1,1.414],[1,-1,1.414],[-1,1,1.414],[1,1,1.414]];best[s]=0;
+  for(let d=0;d<Q.length;d++){const b=Q[d];if(!b)continue;Q[d]=0;
+    for(const i of b){if(best[i]!==d)continue;const x=i%G,y=(i/G)|0;
+      for(const [h,v,m] of N8){const X=x+h,Y=y+v;if(X<0||Y<0||X>=G||Y>=G)continue;
+        const n=Y*G+X,e=d+Math.round((cost[n]===WATER?900:cost[n])*m);
+        if(e<best[n]){best[n]=e;(Q[e]||(Q[e]=[])).push(n)}}}}
+  return best;
+};
+const scale=SPAN/G/LINE,core=reach([0,.02]);
+
+const wide=[[-4,river[0][1]-1],...river,[4,river[river.length-1][1]+1],[4,5],[-4,5]];
+const north=(x,y)=>{let k=false;for(let i=0,j=wide.length-1;i<wide.length;j=i++){const a=wide[i],b=wide[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])k=!k}return k};
+const D=[],put=(x,y,k,s,u)=>D.push(x,y,k,s,rnd(),rnd(),rnd(),north(x,y)?1:0,u);
+pts.forEach((p,i)=>put(p[0],p[1],classes[p[2]].voltage_kv>20?1:0,core[homes[i]]*scale+.12*Math.sin(p[0]*7)*Math.cos(p[1]*6),classes[p[2]].service==='underground'?1:0));
+for(let i=1;i<river.length;i++){const a=river[i-1],b=river[i],n=Math.hypot(b[0]-a[0],b[1]-a[1])/.00035;for(let j=0;j<n;j++){const t=rnd();put(a[0]+(b[0]-a[0])*t+(rnd()+rnd()-1)*.016,a[1]+(b[1]-a[1])*t+(rnd()+rnd()-1)*.016,2,rnd(),0)}}
+const lattice=small?.02:.0125;
+for(let x=-1.5;x<=1.5;x+=lattice)for(let y=-1.5;y<=1.5;y+=lattice)put(x,y,3,0,0);
+const count=D.length/9,NS=slits.length,wireCount=wires.length/5*2,all9=new Float32Array(D.length+wireCount*9);
+all9.set(D);
+for(let i=0,o=D.length;i<wires.length;i+=5)for(const e of [0,2]){all9[o]=wires[i+e];all9[o+1]=wires[i+e+1];all9[o+2]=4;all9[o+3]=core[cell(wires[i+e],wires[i+e+1])]*scale;all9[o+8]=classes[wires[i+4]].service==='underground'?1:0;o+=9}
+
+const VS=`precision highp float;
+attribute vec4 a,b;attribute float u;
+uniform float t,S,wave,px,front,far,zoom,dens;uniform vec2 res,off,cam;uniform vec2 sl[${NS}];uniform sampler2D obs,dist;
+varying vec4 col;
+float ring(vec2 p,vec2 q){float r=length(p-q);return cos(52.*r-t*5.)/sqrt(1.+r*9.);}
+void main(){
+  vec2 h=a.xy,uv=h/${SPAN.toFixed(1)}+.5;float k=a.z;
+  float c=texture2D(obs,uv).r;
+  float dk=texture2D(dist,uv).r*far;
+  float on=smoothstep(0.,.08,front);
+  float dark=on*(1.-smoothstep(front-.05,front,dk));
+  float edge2=on*exp(-pow((dk-front)/.03,2.));
+  c=max(c,on*(1.-smoothstep(front,front+.35,dk)));
+  float ang=6.283*b.x+t*(.25+.5*b.y)*(b.z>.5?1.:-1.);
+  float f=k<1.5?(1.-c)*(1.-c):0.;
+  float m=(.03+.14*b.y*b.y)/pow(zoom,.6);
+  vec2 p=h+f*m*vec2(cos(ang),sin(ang*1.3+b.z*6.));
+  float z=f*(.04+.14*b.z)/pow(zoom,.6)*(1.+.5*sin(t*.8+b.x*20.));
+  z+=k>2.5&&k<3.5?.018*sin(h.x*9.+t*1.1)*cos(h.y*8.-t*.8):0.;
+  float w=0.;
+  if(wave>.004){
+    if(b.w>.5){for(int i=0;i<${NS};i++)w+=ring(h,sl[i]);w*=${(1.5/Math.sqrt(NS)).toFixed(3)};}
+    else w=.62*cos(52.*(h.y*.8-h.x*.6)-t*5.);
+    w*=wave;
+  }
+  if(k<1.5)w*=.35+.65*c;
+  if(k>1.5&&k<2.5)w=0.;
+  z+=w*.04;
+  vec2 e=(p-cam)*zoom;z*=zoom;
+  float yc=e.y*.66+z*.75,zc=e.y*.75-z*.66,q=2.9/max(.35,2.9+zc);
+  vec2 s=vec2(e.x*1.05,yc)*S*q+off;
+  gl_Position=vec4(s/res*2.,0.,1.);
+  float pulse=pow(fract(a.w*3.2-t*.33),18.);
+  vec3 violet=vec3(.46,.28,.92),line=mix(vec3(0.,.96,.83),vec3(1.,.36,.74),u),amber=vec3(1.,.89,.35);
+  vec3 v;float al,sz,zs=pow(zoom,.55);
+  if(k<1.5){
+    float n=smoothstep(.2,.85,c);
+    v=mix(violet,line,n);
+    al=mix((.12+.07*sin(t*.7+b.x*40.))*dens,k>.5?.8:.6,c*c);
+    sz=mix(3.+3.6*b.y*b.y,k>.5?1.9:1.45,smoothstep(0.,.8,c))*zs;
+    float pp=pulse*c*c;v=mix(v,amber,pp);al+=pp*.9;sz+=pp*(k>.5?2.4:1.5)*zs;
+    al+=max(w,0.)*.2;
+    al*=1.-dark*.93;sz*=1.-dark*.3;v=mix(v,vec3(.75,.2,.35),dark);
+    v=mix(v,vec3(1.,.8,.45),edge2);al+=edge2*.75;sz+=edge2*1.7*zs;
+  }else if(k<2.5){v=vec3(.14,.40,.85);al=.26+.1*sin(t+b.x*30.);sz=2.2*zs;}
+  else if(k>3.5){v=mix(line,vec3(1.,.8,.45),edge2);al=(c*c+edge2*.5)*(1.-dark*.9)*smoothstep(1.15,2.2,zoom);sz=1.;}
+  else{v=mix(violet*.8,vec3(.35,.85,1.),clamp(w,0.,1.));al=(.10+max(w,0.)*.62)*smoothstep(1.55,1.,length(h));sz=(1.4+max(w,0.)*2.2)*zs;al*=1.-dark*.85;}
+  col=vec4(v,al);gl_PointSize=min(sz*px*q,40.);
+}`;
+const FS=`precision mediump float;uniform float solid;varying vec4 col;
+void main(){float d=solid>.5?0.:length(gl_PointCoord-.5);gl_FragColor=vec4(col.rgb*col.a*smoothstep(.5,.15,d),1.);}`;
+
+const pr=gl.createProgram();
+for(const [ty,src] of [[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,FS]]){const s=gl.createShader(ty);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(s));gl.attachShader(pr,s)}
+gl.linkProgram(pr);gl.useProgram(pr);
+gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,all9,gl.STATIC_DRAW);
+[['a',4,0],['b',4,16],['u',1,32]].forEach(([n,c,o])=>{const l=gl.getAttribLocation(pr,n);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,c,gl.FLOAT,false,36,o)});
+const U={};for(const n of ['t','S','wave','px','front','far','zoom','dens','res','off','cam','obs','dist','sl','solid'])U[n]=gl.getUniformLocation(pr,n);
+gl.uniform2fv(U.sl,slits.flat());gl.uniform1f(U.dens,small?.75:1);gl.uniform1f(U.far,5);
+gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.clearColor(.024,.035,.067,1);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+const picture=(unit,n,data)=>{gl.activeTexture(gl.TEXTURE0+unit);gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,n,n,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,data)};
+for(const unit of [0,1]){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+  for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v)}
+gl.uniform1i(U.obs,0);gl.uniform1i(U.dist,1);
+const dtex=new Uint8Array(G*G).fill(255);picture(1,G,dtex);
+
+let spread=new Float32Array(0),far=5;
+const unplug=at=>{const best=reach(at);spread=Float32Array.from(homes,q=>best[q]*scale).sort();far=spread[spread.length-1]+.1;
+  for(let i=0;i<G*G;i++)dtex[i]=Math.min(255,best[i]*scale/far*255);picture(1,G,dtex);gl.uniform1f(U.far,far)};
+const lost=f=>{let a=0,b=spread.length;while(a<b){const m=(a+b)>>1;spread[m]<f?a=m+1:b=m}return spread.length?a/spread.length:0};
+
+const N=160,coh=new Float32Array(N*N),tex=new Uint8Array(N*N);
+let W,H,S,ox,oy,dpr,zoom=1,aim=1,cam=[0,0],camTo=[0,0];
+const size=()=>{dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;gl.viewport(0,0,cv.width,cv.height);S=Math.min(W*.5,H*.65);ox=W>900?W*.04:0;oy=H*.045};
+addEventListener('resize',size);size();
+const flat=(cx,cy)=>{const sx=cx-W/2-ox,sy=H/2-cy-oy,y=Math.max(-2.5,Math.min(2.5,sy*2.9/(S*2.9*.66-sy*.75)));return[sx*(2.9+y*.75)/(S*2.9*1.05),y]};
+const toMap=(cx,cy)=>{const e=flat(cx,cy);return[cam[0]+e[0]/zoom,cam[1]+e[1]/zoom]};
+const zoomBy=(f,cx=W/2,cy=H/2)=>{const e=flat(cx,cy),z0=aim;aim=Math.max(1,Math.min(9,aim*f));
+  camTo=aim===1?[0,0]:camTo.map((v,i)=>Math.max(-1.3,Math.min(1.3,v+e[i]/z0-e[i]/aim)))};
+
+let me=[0,0],at=null,touched=false,lastMove=0,rings=[],waveOn=false,waveV=0,all=false,allV=0,T=0,prev=0,down=false,downAt=0,plug=false,front=0,most=0,pinch=0;
+const fingers=new Map();
+const look=e=>{at=[e.clientX,e.clientY];me=toMap(...at);lastMove=T;if(!touched){touched=true;hint('Click to measure the whole city. Hold to pull the plug. Scroll to zoom in.')}};
+const press=()=>{if(down)return;down=true;downAt=T;touched=true;lastMove=T};
+const letGo=tap=>{if(!down)return;down=false;lastMove=T;
+  if(plug){plug=false;hint(most>.35?'Did you see where it crossed the river?':'Hold longer. See how far the dark can get.')}
+  else if(tap){rings.push({p:me,r:0});hint(share+'% of these lines are buried. You just saw them anyway.')}};
+cv.addEventListener('pointermove',e=>{
+  if(fingers.has(e.pointerId))fingers.set(e.pointerId,[e.clientX,e.clientY]);
+  if(fingers.size===2){const [p,q]=[...fingers.values()],d=Math.hypot(p[0]-q[0],p[1]-q[1]);if(pinch)zoomBy(d/pinch,(p[0]+q[0])/2,(p[1]+q[1])/2);pinch=d;return}
+  look(e)});
+cv.addEventListener('pointerdown',e=>{if(e.button)return;fingers.set(e.pointerId,[e.clientX,e.clientY]);if(fingers.size>1){pinch=0;letGo(false);return}look(e);cv.setPointerCapture(e.pointerId);press()});
+const lift=tap=>e=>{fingers.delete(e.pointerId);pinch=0;letGo(tap)};
+cv.addEventListener('pointerup',lift(true));cv.addEventListener('pointercancel',lift(false));
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('wheel',e=>{e.preventDefault();zoomBy(Math.exp(-Math.max(-120,Math.min(120,e.deltaY))*.0022),e.clientX,e.clientY)},{passive:false});
+addEventListener('blur',()=>letGo(false));
+addEventListener('keydown',e=>{if(e.target.tagName==='BUTTON')return;if(e.code==='Space'){e.preventDefault();press()}if(e.key==='+'||e.key==='=')zoomBy(1.4);if(e.key==='-')zoomBy(1/1.4)});
+addEventListener('keyup',e=>{if(e.code==='Space'&&e.target.tagName!=='BUTTON')letGo(true)});
+$('in').onclick=()=>zoomBy(1.6);$('out').onclick=()=>zoomBy(1/1.6);
+$('slit').onclick=()=>{waveOn=!waveOn;$('slit').setAttribute('aria-pressed',waveOn);hint(waveOn?'Waves squeeze through the '+NS+' places where lines cross the river, then meet on the north side.':START)};
+$('all').onclick=()=>{all=!all;$('all').setAttribute('aria-pressed',all);hint(all?'Overhead lines in the middle, buried lines around the edge and downtown.':START)};
+
+const frame=now=>{
+  const dt=Math.min(.05,(now-prev)/1000||.016);prev=now;T+=dt;
+  const ease=1-Math.exp(-dt*9);zoom+=(aim-zoom)*ease;for(const i of [0,1])cam[i]+=(camTo[i]-cam[i])*ease;
+  if(down&&!plug&&T-downAt>.28){if(front<=0){unplug(me);most=0}plug=true;hint('Let go to bring it back.')}
+  if(plug){front=Math.min(far,front+dt*far*(.05+Math.min(.11,(T-downAt)*.022)));lastMove=T}
+  else front=Math.max(0,front-dt*(far*.28+front*.55));
+  const out=front>0?lost(front-.03):0;most=Math.max(most,out);
+  if(at&&!plug)me=toMap(...at);
+  if(!touched||(T-lastMove>12&&aim===1)){const s=T*.36;me=[.6*Math.sin(s),.6*Math.sin(s*1.7+.6)]}
+  waveV+=((waveOn?1:0)-waveV)*dt*2;allV+=((all?1:0)-allV)*dt*2.2;
+  rings=rings.filter(r=>(r.r+=dt*.95)<3);
+  const fade=Math.exp(-dt*.7),wide2=.075/Math.pow(zoom,1.3);
+  for(let j=0,i=0;j<N;j++)for(let x=0;x<N;x++,i++){
+    const wx=((x+.5)/N-.5)*SPAN,wy=((j+.5)/N-.5)*SPAN;
+    let v=Math.max(coh[i]*fade,allV);
+    const g=Math.min(1,1.25*Math.exp(-((wx-me[0])**2+(wy-me[1])**2)/wide2));if(g>v)v+=(g-v)*Math.min(1,dt*9);
+    for(const r of rings){const e=Math.hypot(wx-r.p[0],wy-r.p[1])-r.r,h=Math.exp(-e*e/.016);if(h>v)v=h}
+    coh[i]=v;tex[i]=v*255;
+  }
+  picture(0,N,tex);
+  gl.uniform1f(U.t,still?T*.12:T);gl.uniform1f(U.S,S);gl.uniform1f(U.wave,waveV);gl.uniform1f(U.front,front);gl.uniform1f(U.zoom,zoom);gl.uniform1f(U.px,dpr*Math.max(1,S/520));
+  gl.uniform2f(U.res,W,H);gl.uniform2f(U.off,ox,oy);gl.uniform2f(U.cam,cam[0],cam[1]);
+  gl.clear(gl.COLOR_BUFFER_BIT);gl.uniform1f(U.solid,0);gl.drawArrays(gl.POINTS,0,count);
+  if(zoom>1.15){gl.uniform1f(U.solid,1);gl.drawArrays(gl.LINES,count,wireCount)}
+  const c=v=>Math.max(0,Math.min(N-1,((v/SPAN+.5)*N)|0)),km=(1-coh[c(me[1])*N+c(me[0])])**2*1.4/Math.pow(zoom,.6);
+  $('val').textContent=out>.004?'Gone from '+Math.round(out*100)+'% of the grid':km<.06?'Right here':'Within '+km.toFixed(1)+' km';
+  requestAnimationFrame(frame);
+};
+hint(START);requestAnimationFrame(frame);
+};
+
+if(!gl)hint('This page needs WebGL, which is turned off in this browser.');
+else Promise.all(['circuits','meta'].map(n=>fetch('data/'+n+'.json').then(r=>{if(!r.ok)throw r.status;return r.json()})))
+  .then(([records,meta])=>start(records,meta))
+  .catch(e=>{console.error(e);hint('The power line data did not load. If you opened this file directly, run servr::httd("docs") in R instead.')});
+}
+</script>
+</body>
+</html>
