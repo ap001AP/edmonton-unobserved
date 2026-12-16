@@ -8,14 +8,15 @@
   Run:     From the project root in R, servr::httd("docs")
   Real:    Line positions, overhead or underground, voltage, km totals, and the
            places where lines cross the traced river.
-  Imagined: The haze, the moving pulses, the waves, and how the blackout spreads.
+  Imagined: The haze, the moving pulses, the waves, the sound, and how the blackout
+            spreads. The sound is shaped by the real km of line near the cursor.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Edmonton, Unobserved</title>
-<meta name="claude:search" content="An interactive WebGL map of Edmonton's real power circuits shown as a quantum cloud. Moving the pointer collapses violet haze into glowing overhead and underground lines. Clicking sends a measurement ripple, holding spreads a blackout along the lines and over the river crossings, and scrolling zooms. Dark, full-screen particle visualization.">
+<meta name="claude:search" content="An interactive WebGL map of Edmonton's real power circuits shown as a quantum cloud. Moving the pointer collapses violet haze into glowing overhead and underground lines. Clicking sends a measurement ripple, holding spreads a blackout along the lines and over the river crossings, scrolling zooms, and an optional electrical hum follows the lines. Dark, full-screen particle visualization.">
 <style>
 :root{color-scheme:dark;--bg:#060911;--ink:#f1f5f9;--soft:#a9b6ca;--cyan:#00f5d4;--pink:#ff6ec7;--amber:#fee440}
 *{box-sizing:border-box;min-width:0}
@@ -59,10 +60,11 @@ small{font-size:13px;line-height:1.35;color:var(--soft);margin-left:auto;max-wid
 <footer>
   <button id="slit" aria-pressed="false">River slits</button>
   <button id="all" aria-pressed="false">Observe everything</button>
+  <button id="snd" aria-pressed="false">Sound</button>
   <button id="in" class="z" aria-label="Zoom in">+</button>
   <button id="out" class="z" aria-label="Zoom out">−</button>
   <button id="fit">Whole map</button>
-  <small>Real line locations: EPCOR, via Edmonton Open Data. The river is approximate. Haze, pulses and blackout are imagined.</small>
+  <small>Real line locations: EPCOR, via Edmonton Open Data. The river is approximate. Haze, pulses, sound and blackout are imagined.</small>
 </footer>
 <script>
 {
@@ -95,6 +97,76 @@ for(const r of records){
   }
 }
 const homes=Int32Array.from(pts,p=>cell(p[0],p[1]));
+
+const HG=64,hist=[new Float32Array(HG*HG),new Float32Array(HG*HG)],bin=v=>Math.max(0,Math.min(HG-1,((v/SPAN+.5)*HG)|0));
+for(const p of pts)hist[classes[p[2]].service==='underground'?1:0][bin(p[1])*HG+bin(p[0])]++;
+const near=(x,y)=>hist.map(m=>{let t=0;for(let j=-2;j<3;j++)for(let i=-2;i<3;i++){const X=bin(x)+i,Y=bin(y)+j;if(X>=0&&Y>=0&&X<HG&&Y<HG)t+=m[Y*HG+X]/(1+i*i+j*j)}return t});
+let busiest=1;for(let j=0;j<HG;j++)for(let i=0;i<HG;i++){const [a,b]=near(((i+.5)/HG-.5)*SPAN,((j+.5)/HG-.5)*SPAN);busiest=Math.max(busiest,a+b)}
+
+const makeSound=()=>{
+  const ctx=new (window.AudioContext||window.webkitAudioContext)();
+  const gain=(v,to)=>{const g=ctx.createGain();g.gain.value=v;g.connect(to);return g};
+  const filter=(type,f,q,to)=>{const n=ctx.createBiquadFilter();n.type=type;n.frequency.value=f;n.Q.value=q;n.connect(to);return n};
+  const tones=[],tone=(type,f,to)=>{const o=ctx.createOscillator();o.type=type;o.frequency.value=f;o.connect(to);o.start();tones.push(o)};
+  const guard=ctx.createDynamicsCompressor();guard.connect(ctx.destination);
+  const master=gain(0,guard),pan=ctx.createStereoPanner();pan.connect(master);
+  const tide=gain(1,pan),swing=gain(0,tide.gain),moon=ctx.createOscillator(),hush=gain(1,tide),body=gain(0,hush),warmth=filter('lowpass',300,.4,body);
+  moon.frequency.value=.8;moon.connect(swing);moon.start();
+  for(const [f,v] of [[60,.42],[120,.5],[180,.07],[240,.3],[300,.05],[360,.13],[480,.07],[600,.03]])tone('sine',f,gain(v,warmth));
+  const data=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate),d=data.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  const noise=ctx.createBufferSource();noise.buffer=data;noise.loop=true;noise.start();
+  const haze=gain(0,master);noise.connect(filter('bandpass',420,.6,haze));
+  const spark=gain(0,pan);noise.connect(filter('highpass',2600,.5,spark));
+  const hall=ctx.createConvolver(),room=ctx.createBuffer(2,ctx.sampleRate*6,ctx.sampleRate);
+  for(const side of [0,1]){const h=room.getChannelData(side);let low=0;for(let i=0;i<h.length;i++){const t=i/h.length;low+=(Math.random()*2-1-low)*(.5-.42*t);h[i]=low*Math.pow(1-t,3.2)}}
+  hall.buffer=room;const echo=gain(.9,master);hall.connect(echo);
+  const organ=gain(0,hall),close=gain(.3,master);organ.connect(close);
+  const swell=filter('lowpass',260,.5,organ);
+  const stops=[0,1,.55,.34,.3,.06,.2,0,.14],pipe=ctx.createPeriodicWave(new Float32Array(stops.length),Float32Array.from(stops));
+  const voices=[[55,.5,0],[82.41,.3,.04],[110,.3,.12],[130.81,.26,.24],[164.81,.22,.38],[220,.2,.52],[246.94,.13,.66],[329.63,.12,.78]].map(([f,v,from])=>{
+    const g=gain(0,swell),os=[-5,4].map(c=>{const o=ctx.createOscillator();o.setPeriodicWave(pipe);o.frequency.value=f;o.detune.value=c;o.connect(g);o.start();return o});
+    return{g,v,from,os,third:f===130.81}});
+  spark.connect(gain(.35,hall));
+  const glow=gain(0,hush),silk=filter('lowpass',900,.3,glow);glow.connect(gain(.35,hall));
+  for(const [f,v] of [[240,.22],[360,.2],[480,.15],[720,.045],[960,.015]])tone('sine',f,gain(v,silk));
+  const surf=gain(0,tide);noise.connect(filter('bandpass',620,.8,surf));
+  const chords=[[110,220,261.63,329.63,523.25],[87.31,220,261.63,349.23,440],[130.81,196,261.63,329.63,392],[98,196,246.94,293.66,493.88]];let turn=0;
+  let nextBeat=0;
+  const ease=(param,v,time=.08)=>param.setTargetAtTime(v,ctx.currentTime,time);
+  const blip=(from,to,length,level,wet=0)=>{
+    const o=ctx.createOscillator(),g=gain(0,pan),n=ctx.currentTime;if(wet)g.connect(gain(wet,hall));o.connect(g);
+    o.frequency.setValueAtTime(from,n);o.frequency.exponentialRampToValueAtTime(to,n+length);
+    g.gain.setValueAtTime(.0001,n);g.gain.exponentialRampToValueAtTime(level,n+.02);g.gain.exponentialRampToValueAtTime(.0001,n+length);
+    o.start(n);o.stop(n+length+.05)};
+  return{
+    ctx,
+    power:on=>{if(on)ctx.resume();ease(master.gain,on?.55:0,on?.5:.12)},
+    chord:()=>{
+      const n=ctx.currentTime,out=gain(1,pan),tone=filter('lowpass',500,.4,out);out.connect(gain(1.1,hall));
+      hush.gain.cancelScheduledValues(n);hush.gain.setTargetAtTime(.3,n,.08);hush.gain.setTargetAtTime(1,n+1.8,1.1);
+      tone.frequency.setValueAtTime(500,n);tone.frequency.linearRampToValueAtTime(2400,n+.7);tone.frequency.setTargetAtTime(600,n+.8,1.1);
+      chords[turn++%chords.length].forEach((f,i)=>{
+        const g=gain(0,tone),at=n+i*.07;
+        g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime([.36,.3,.24,.2,.14][i],at+.28);g.gain.setTargetAtTime(0,at+.7,.9);
+        for(const c of [-4,4]){const o=ctx.createOscillator();o.setPeriodicWave(pipe);o.frequency.value=f;o.detune.value=c;o.connect(g);o.start(at);o.stop(at+6)}})},
+    clunk:()=>{blip(120,27,2.4,.6,.8);nextBeat=ctx.currentTime+1.6},
+    follow:({x,overhead,underground,lit,powered,loss,wave,all,holding,returning})=>{
+      const dark=1-powered,gone=dark>.985;
+      ease(pan.pan,Math.max(-.8,Math.min(.8,x)));
+      ease(body.gain,Math.pow(powered,1.4)*(.2+(lit?.84*overhead+.24*underground:0))*(1-all));
+      ease(warmth.frequency,150+900*overhead+90*underground);
+      ease(glow.gain,(lit?1.1*overhead:0)*powered*(1-all),.2);
+      ease(tide.gain,1-.46*wave);ease(swing.gain,.46*wave);ease(surf.gain,.13*wave*powered*(1-all));ease(haze.gain,.05*(1-all)*powered);
+      ease(spark.gain,loss>0&&Math.random()<.45?Math.min(.5,loss*1.6)*Math.random():0,.008);
+      ease(organ.gain,holding?(gone?0:.22+.5*dark):returning?.42*Math.sqrt(dark):0,holding?(gone?.12:.5):.35);
+      ease(swell.frequency,240+2100*dark*dark,.3);
+      for(const v of voices){
+        ease(v.g.gain,v.v*(returning?1:Math.max(0,Math.min(1,(dark-v.from)/.16+(v.from?0:1)))),.4);
+        if(v.third)v.os.forEach((o,i)=>ease(o.detune,(i?4:-5)+(returning?100:0),.12))}
+      if(holding&&ctx.currentTime>nextBeat){blip(62,36,.9,gone?.3:.22+.2*dark,1);nextBeat=ctx.currentTime+(gone?2.1:1.5-.5*dark)}
+      const cents=1200*Math.log2(.22+.78*powered);for(const o of tones)ease(o.detune,cents,.1);
+    }};
+};
 
 const reach=at=>{
   const s=cell(at[0],at[1]),Q=[[s]],best=new Int32Array(G*G).fill(1e9),N8=[[-1,0,1],[1,0,1],[0,-1,1],[0,1,1],[-1,-1,1.414],[1,-1,1.414],[-1,1,1.414],[1,1,1.414]];best[s]=0;
@@ -220,13 +292,14 @@ const slide=(from,to)=>{
   const a=flat(...from),b=flat(...to);fitted=false;
   camTo=limit(camTo.map((v,i)=>v+(a[i]-b[i])/aim));cam=[...camTo];zoom=aim};
 
-let me=[0,0],at=null,touched=false,lastMove=0,rings=[],waveOn=false,waveV=0,all=false,allV=0,T=0,prev=0,down=false,downAt=0,plug=false,front=0,most=0,pinch=null,dragging=null,downXY=[0,0];
+let sound=null,soundOn=false,before=0,me=[0,0],at=null,touched=false,lastMove=0,rings=[],waveOn=false,waveV=0,all=false,allV=0,T=0,prev=0,down=false,downAt=0,plug=false,front=0,most=0,pinch=null,dragging=null,downXY=[0,0];
 const fingers=new Map();
 const look=e=>{at=[e.clientX,e.clientY];me=toMap(...at);lastMove=T;if(!touched){touched=true;hint('Click to measure the city. Hold to pull the plug. Drag to move, scroll to zoom.')}};
 const press=()=>{if(down)return;down=true;downAt=T;touched=true;lastMove=T};
 const letGo=tap=>{if(!down)return;down=false;lastMove=T;
   if(plug){plug=false;hint(most>.35?'Did you see where it crossed the river?':'Hold longer. See how far the dark can get.')}
-  else if(tap){rings.push({p:me,r:0});hint(share+'% of these lines are buried. You just saw them anyway.')}};
+  else if(tap&&all)hint('Everything is already measured. There is nothing left to find out.');
+  else if(tap){rings.push({p:me,r:0});if(soundOn)sound.chord();hint(share+'% of these lines are buried. You just saw them anyway.')}};
 cv.addEventListener('pointermove',e=>{
   if(fingers.has(e.pointerId))fingers.set(e.pointerId,[e.clientX,e.clientY]);
   if(fingers.size===2){const [p,q]=[...fingers.values()],d=Math.hypot(p[0]-q[0],p[1]-q[1]);mid=[(p[0]+q[0])/2,(p[1]+q[1])/2];if(pinch){slide(pinch.mid,mid);zoomBy(d/pinch.d,...mid)}pinch={d,mid};return}
@@ -246,18 +319,28 @@ addEventListener('keydown',e=>{
   if(e.target.tagName==='BUTTON')return;if(e.code==='Space'){e.preventDefault();press()}if(e.key==='+'||e.key==='=')zoomBy(1.4);if(e.key==='-')zoomBy(1/1.4)});
 addEventListener('keyup',e=>{if(e.code==='Space'&&e.target.tagName!=='BUTTON')letGo(true)});
 $('in').onclick=()=>zoomBy(1.6);$('out').onclick=()=>zoomBy(1/1.6);$('fit').onclick=showAll;
+$('snd').onclick=()=>{
+  if(!sound){try{sound=makeSound()}catch(e){console.error(e);hint('Sound is not available in this browser.');return}}
+  soundOn=!soundOn;sound.power(soundOn);$('snd').setAttribute('aria-pressed',soundOn);
+  hint(soundOn?'Overhead lines buzz. Buried lines are muffled. Move around and listen.':START)};
+document.addEventListener('visibilitychange',()=>{if(soundOn)sound.power(!document.hidden)});
 $('slit').onclick=()=>{waveOn=!waveOn;$('slit').setAttribute('aria-pressed',waveOn);hint(waveOn?'Waves squeeze through the '+NS+' places where lines cross the river, then meet on the north side.':START)};
 $('all').onclick=()=>{all=!all;$('all').setAttribute('aria-pressed',all);hint(all?'Overhead lines in the middle, buried lines around the edge and downtown.':START)};
 
 const frame=now=>{
   const dt=Math.min(.05,(now-prev)/1000||.016);prev=now;T+=dt;
   const ease=1-Math.exp(-dt*9);zoom+=(aim-zoom)*ease;for(const i of [0,1])cam[i]+=(camTo[i]-cam[i])*ease;
-  if(down&&!plug&&T-downAt>.28){if(front<=0){unplug(me);most=0}plug=true;hint('Let go to bring it back.')}
+  if(down&&!plug&&T-downAt>.28){if(front<=0){unplug(me);most=0}plug=true;if(soundOn)sound.clunk();hint('Let go to bring it back.')}
   if(plug){front=Math.min(far,front+dt*far*(.05+Math.min(.11,(T-downAt)*.022)));lastMove=T}
   else front=Math.max(0,front-dt*(far*.28+front*.55));
   const out=front>0?lost(front-.03):0;most=Math.max(most,out);
   if(at&&!plug)me=toMap(...at);
   if(!touched||(T-lastMove>12&&aim<=1)){const s=T*.36;me=[.6*Math.sin(s),.6*Math.sin(s*1.7+.6)]}
+  if(soundOn){
+    const [a,b]=near(...me),n=Math.sqrt((a+b)/busiest),lit=!(front>0&&dtex[cell(...me)]/255*far<front);
+    sound.follow({x:me[0],overhead:n*a/(a+b||1),underground:n*b/(a+b||1),lit,powered:1-out,loss:(out-before)/dt,wave:waveV,all:allV,holding:plug,returning:!plug&&front>0});
+  }
+  before=out;
   waveV+=((waveOn?1:0)-waveV)*dt*2;allV+=((all?1:0)-allV)*dt*2.2;
   rings=rings.filter(r=>(r.r+=dt*.95)<3);
   const fade=Math.exp(-dt*.7),wide2=.075/Math.pow(zoom,1.3);
