@@ -1,0 +1,8 @@
+time,danger,text,source
+12:00,0,"Day four of a deep freeze in Edmonton.","Environment Canada hourly data"
+15:30,0.05,"Grid alert. Alberta is running short of power.","AESO news release, January 13, 2024"
+17:32,0.6,"All 463 MW of Alberta's backup reserve has been called on.","Market Surveillance Administrator event report"
+18:44,1,"Phones go off across Alberta: cut your power use now, or outages could start.","Alberta Emergency Alert archive"
+18:55,0.8,"People switch things off. Alberta's demand falls by 200 MW within minutes.","AESO news release, January 13, 2024"
+19:30,0.45,"Between the 6 and 7 p.m. hours, Edmonton's use falls more than on any other winter evening of 2024.","AESO hourly load, see R/05_build_alert_night.R"
+20:40,0,"The alert ends. The blackout never came.","AESO news release, January 13, 2024"

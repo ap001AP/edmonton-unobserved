@@ -4,14 +4,17 @@
   Project: Edmonton, Unobserved
   Purpose: Draw Edmonton's real power circuits as a quantum haze that sharpens
            into lines wherever the viewer looks.
-  Input:   docs/data/circuits.json, docs/data/meta.json, docs/data/pairs.json
+  Input:   docs/data/circuits.json, docs/data/meta.json, docs/data/pairs.json,
+           docs/data/night.json
   Run:     From the project root in R, servr::httd("docs")
   Real:    Line positions, overhead or underground, voltage, km totals, and the
            places where lines cross the traced river, and which areas are twins
            (the closest match across the river by km, share underground, voltage, and
-           street grid).
-  Imagined: The drones, gremlins and demons, though drones and demons travel
-            real lines. The haze, the moving pulses, the thread between twins, the waves, the sound, and how the blackout
+           street grid). For January 13, 2024: Edmonton's hourly load, the
+           temperature, and the timeline.
+  Imagined: Which neighbourhoods go dark on January 13, as no one lost power to
+            rotating outages that night. The drones, gremlins, demons and fireflies, though most of them
+            travel real lines. The haze, the moving pulses, the thread between twins, the waves, the sound, and how the blackout
             spreads. The sound is shaped by the real km of line near the cursor.
 -->
 <html lang="en">
@@ -43,11 +46,25 @@ button{pointer-events:auto;min-width:44px;min-height:44px;padding:0 18px;border-
 .z{padding:0;font-size:22px;line-height:1}
 button[aria-pressed=true]{background:var(--cyan);border-color:var(--cyan);color:#04120f}
 canvas.drag{cursor:grabbing}
+#night{position:fixed;right:24px;top:158px;width:330px;padding:16px 18px 14px;border-radius:18px;background:rgba(9,14,26,.9);border:1px solid #2b3d60}
+#top{display:flex;justify-content:space-between;align-items:center}
+#clock{font-size:32px;line-height:1.1;font-weight:600;font-variant-numeric:tabular-nums}
+#event{min-height:72px;margin:8px 0 10px;color:var(--ink);font-size:15px;line-height:1.5}
+#night dl{display:flex;gap:26px;margin:0 0 8px}#night dt{font-size:13px;color:var(--soft)}#night dd{margin:0;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+#plot{display:block;width:100%;height:92px;overflow:visible}
+#plot text{font:13px "Space Grotesk",system-ui,sans-serif;fill:var(--soft)}
+#time{width:100%;height:32px;margin:2px 0 0;accent-color:var(--amber);cursor:pointer}
+#crew{position:relative}
+#menu{position:absolute;left:0;bottom:54px;display:grid;gap:6px;width:320px;padding:8px;border-radius:18px;background:rgba(9,14,26,.96);border:1px solid #2b3d60;pointer-events:auto;z-index:2}
+#menu button{display:flex;align-items:center;gap:9px;width:100%;border-radius:12px;text-align:left;border-color:transparent;font-size:14px;color:var(--soft)}
+#menu b{color:var(--ink);font-weight:600}#menu i{flex:none;width:10px;height:10px;border-radius:5px}
+#menu button[aria-pressed=true]{background:#12343a;border-color:var(--cyan);color:var(--soft)}
+#open.busy{border-color:var(--cyan);color:var(--cyan)}
 [hidden]{display:none!important}
 button:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
 small{font-size:13px;line-height:1.35;color:var(--soft);margin-left:auto;max-width:400px;text-align:right;padding:6px 10px;border-radius:10px;background:rgba(6,9,17,.78)}
-@media(max-width:1560px){small{margin:0;width:100%;max-width:none;text-align:left}#read{bottom:132px}}
-@media(max-width:600px){header,#read,footer{left:16px;right:16px}header{top:16px}#key{right:auto;left:16px;top:130px;text-align:left;display:flex;gap:20px;font-size:13px}#key b{font-size:17px}#key div+div{margin:0}footer{bottom:12px;gap:8px}button{padding:0 13px}.z,#fit{display:none}small{padding:0;background:none}#read{bottom:238px}}
+@media(max-width:1450px){small{margin:0;width:100%;max-width:none;text-align:left}#read{bottom:132px}}
+@media(max-width:600px){header,#read,footer{left:16px;right:16px}header{top:16px}#key{right:auto;left:16px;top:130px;text-align:left;display:flex;gap:20px;font-size:13px}#key b{font-size:17px}#key div+div{margin:0}footer{bottom:12px;gap:7px 6px}button{padding:0 11px;font-size:14px}.z,#fit{display:none}small{padding:0;background:none}#read{bottom:186px}#crew{position:static}#menu{position:fixed;left:16px;right:16px;bottom:178px;width:auto}#night{left:16px;right:16px;top:auto;bottom:178px;width:auto;padding:12px 14px 6px}#clock{font-size:24px}#event{min-height:44px;margin:4px 0 6px;font-size:14px;line-height:1.4}#night dd{font-size:17px}#plot{height:58px}body.late #read{display:none}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600&display=swap" rel="stylesheet">
 </head>
@@ -62,18 +79,32 @@ small{font-size:13px;line-height:1.35;color:var(--soft);margin-left:auto;max-wid
   <div id="under"><b></b>underground</div>
 </div>
 <div id="read" hidden><span>Where is the power?</span><b id="val"></b><span id="twin"></span><span id="score"></span><span id="held"></span></div>
+<section id="night" hidden aria-label="January 13, 2024">
+  <div id="top"><b id="clock"></b><button id="run" aria-label="Pause">Pause</button></div>
+  <p id="event" aria-live="polite"></p>
+  <dl><div><dt>Edmonton's load</dt><dd id="mw"></dd></div><div><dt>Outside</dt><dd id="deg"></dd></div></dl>
+  <svg id="plot" role="img" aria-label="Edmonton's load through the day, with a usual winter evening for comparison"></svg>
+  <input id="time" type="range" min="720" max="1435" step="5" aria-label="Time of day">
+</section>
 <footer>
   <button id="slit" aria-pressed="false">River slits</button>
   <button id="all" aria-pressed="false">Observe everything</button>
   <button id="bond" aria-pressed="false">Entangle</button>
-  <button id="bots" aria-pressed="false">Drones</button>
-  <button id="imps" aria-pressed="false">Gremlins</button>
-  <button id="demons" aria-pressed="false">Demons</button>
+  <button id="jan" aria-pressed="false">Jan 13, 2024</button>
+  <div id="crew">
+    <button id="open" aria-expanded="false" aria-controls="menu">Bots</button>
+    <div id="menu" hidden>
+      <button id="bots" aria-pressed="false"><i style="background:#ffc74d"></i><b>Drones</b>keep lines in focus</button>
+      <button id="imps" aria-pressed="false"><i style="background:#9eff38"></i><b>Gremlins</b>eat reality, so catch them</button>
+      <button id="demons" aria-pressed="false"><i style="background:#ff6a1f"></i><b>Demons</b>fight the blackout</button>
+      <button id="flies" aria-pressed="false"><i style="background:#f3e6ff"></i><b>Fireflies</b>the city using power</button>
+    </div>
+  </div>
   <button id="snd" aria-pressed="false">Sound</button>
   <button id="in" class="z" aria-label="Zoom in">+</button>
   <button id="out" class="z" aria-label="Zoom out">−</button>
   <button id="fit">Whole map</button>
-  <small>Line locations and figures are real: EPCOR, via Edmonton Open Data. The river is approximate. Haze, sound, blackouts and bots are imagined.</small>
+  <small>Real: power lines, load, weather and figures, from EPCOR via Edmonton Open Data, AESO and Environment Canada. The river is approximate. The rest is imagined.</small>
 </footer>
 <script>
 {
@@ -83,7 +114,7 @@ const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const UNIT=14500,SPAN=3.2,START='The grid is everywhere at once until you look at it.';
 let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
 
-const start=(records,meta,twins)=>{
+const start=(records,meta,twins,jan)=>{
 const classes=meta.classes,river=meta.river.map(p=>[p[0]/UNIT,p[1]/UNIT]),slits=meta.crossings.map(p=>[p[0]/UNIT,p[1]/UNIT]);
 const km=s=>classes.filter(c=>c.service===s).reduce((a,c)=>a+c.km,0),over=km('overhead'),under=km('underground'),share=Math.round(100*under/(over+under));
 const fmt=n=>Math.round(n).toLocaleString('en-CA')+' km';
@@ -161,18 +192,19 @@ const makeSound=()=>{
     chime:()=>{blip(1318.5,1318,1.5,.03,1);blip(1975.5,1975,1.1,.014,1)},
     fizz:level=>{const g=gain(0,pan),f=filter('bandpass',2600,.6,g),n=ctx.currentTime;g.connect(gain(.5,hall));noise.connect(f);g.gain.setValueAtTime(level,n);g.gain.exponentialRampToValueAtTime(.0001,n+.7);setTimeout(()=>noise.disconnect(f),900)},
     clunk:()=>{blip(120,27,2.4,.6,.8);nextBeat=ctx.currentTime+1.6},
-    follow:({x,overhead,underground,lit,powered,loss,wave,all,holding,returning})=>{
+    follow:({x,overhead,underground,lit,powered,loss,wave,all,holding,returning,dread,rich})=>{
       const dark=1-powered,gone=dark>.985;
       ease(pan.pan,Math.max(-.8,Math.min(.8,x)));
-      ease(body.gain,Math.pow(powered,1.4)*(.2+(lit?.84*overhead+.24*underground:0))*(1-all));
-      ease(warmth.frequency,150+900*overhead+90*underground);
+      ease(body.gain,Math.pow(powered,1.4)*(.2+(lit?.84*overhead+.24*underground:0))*(1-all)*(.64+.6*rich));
+      ease(warmth.frequency,(150+900*overhead+90*underground)*(.7+.5*rich));
       ease(glow.gain,(lit?1.1*overhead:0)*powered*(1-all),.2);
       ease(tide.gain,1-.46*wave);ease(swing.gain,.46*wave);ease(surf.gain,.13*wave*powered*(1-all));ease(haze.gain,.05*(1-all)*powered);
       ease(spark.gain,loss>0&&Math.random()<.45?Math.min(.5,loss*1.6)*Math.random():0,.008);
-      ease(organ.gain,holding?(gone?0:.22+.5*dark):returning?.42*Math.sqrt(dark):0,holding?(gone?.12:.5):.35);
-      ease(swell.frequency,240+2100*dark*dark,.3);
+      ease(organ.gain,holding?(gone?0:.22+.5*dark):returning?.42*Math.sqrt(dark):.34*dread,holding?(gone?.12:.5):.35);
+      const deep=holding||returning?dark:dread*.62;
+      ease(swell.frequency,240+2100*deep*deep,.3);
       for(const v of voices){
-        ease(v.g.gain,v.v*(returning?1:Math.max(0,Math.min(1,(dark-v.from)/.16+(v.from?0:1)))),.4);
+        ease(v.g.gain,v.v*(returning?1:Math.max(0,Math.min(1,(deep-v.from)/.16+(v.from?0:1)))),.4);
         if(v.third)v.os.forEach((o,i)=>ease(o.detune,(i?4:-5)+(returning?100:0),.12))}
       if(holding&&ctx.currentTime>nextBeat){blip(62,36,.9,gone?.3:.22+.2*dark,1);nextBeat=ctx.currentTime+(gone?2.1:1.5-.5*dark)}
       const cents=1200*Math.log2(.22+.78*powered);for(const o of tones)ease(o.detune,cents,.1);
@@ -252,7 +284,7 @@ for(const b of drones){b.charge=0;b.x=b.x||0;b.y=b.y||0}
 
 const VS=`precision highp float;
 attribute vec4 a,b;attribute float u;
-uniform float t,S,wave,px,front,far,zoom,dens;uniform float link,half1,seen;uniform vec2 res,off,cam,A,B,sqA,sqB;uniform vec2 sl[${NS}];uniform sampler2D obs,dist;
+uniform float t,S,wave,px,front,far,zoom,dens;uniform float link,half1,seen,danger;uniform sampler2D fate;uniform vec2 res,off,cam,A,B,sqA,sqB;uniform vec2 sl[${NS}];uniform sampler2D obs,dist;
 varying vec4 col;
 float ring(vec2 p,vec2 q){float r=length(p-q);return cos(52.*r-t*5.)/sqrt(1.+r*9.);}
 void main(){
@@ -261,6 +293,9 @@ void main(){
   float dk=texture2D(dist,uv).r*far;
   float on=smoothstep(0.,.08,front);
   float dark=on*(1.-smoothstep(front-.05,front,dk));
+  if(danger>.002){
+    dark=max(dark,texture2D(fate,uv).r*(1.-seen));
+  }
   float edge2=on*exp(-pow((dk-front)/.03,2.));
   c=max(c,on*(1.-smoothstep(front,front+.35,dk)));
   vec2 ia=abs(h-sqA),ib=abs(h-sqB);
@@ -306,10 +341,11 @@ void main(){
     al*=1.-dark*.93;sz*=1.-dark*.3;v=mix(v,vec3(.75,.2,.35),dark);
     v=mix(v,vec3(1.,.8,.45),edge2);al+=edge2*.75;sz+=edge2*1.7*zs;
   }else if(k<2.5){v=vec3(.14,.40,.85);al=.26+.1*sin(t+b.x*30.);sz=2.2*zs;}
-  else if(k>5.5){v=mix(mix(vec3(1.,.78,.3),vec3(.6,.97,1.),min(u,1.)),vec3(.62,1.,.22),step(1.5,u));v=mix(v,vec3(1.,.36,.06),step(2.5,u));v=mix(v,vec3(1.),max(a.w*.7,b.x*(1.-b.z)));al=b.y*(b.x>.5?1.:.5+.3*a.w);sz=(b.x>.5?4.6:20.+12.*a.w)*mix(1.,zs,.45);}
+  else if(k>5.5){v=mix(mix(vec3(1.,.78,.3),vec3(.6,.97,1.),min(u,1.)),vec3(.62,1.,.22),step(1.5,u));v=mix(v,vec3(1.,.36,.06),step(2.5,u));v=mix(v,vec3(.86,.72,1.),step(3.5,u));v=mix(v,vec3(1.,.93,.78),step(4.5,u));v=mix(v,vec3(1.),max(a.w*.7,b.x*(1.-b.z)));al=b.y*(b.x>.5?1.:.5+.3*a.w);sz=(b.x>.5?4.6:20.+12.*a.w)*mix(1.,zs,.45);}
   else if(k>4.5){v=mix(vec3(.62,.5,1.),vec3(1.),b.y*.7);al=link*(.4+.12*sin(t*5.));sz=(1.9+1.5*b.z)*mix(1.,zs,.5);}
   else if(k>3.5){v=mix(line,vec3(1.,.8,.45),edge2);al=(c*c*(1.+twin*.6)*mix(1.,.4,link*seen*(1.-twin))+edge2*.5)*(1.-dark*.9)*smoothstep(1.15,2.2,zoom);sz=1.;}
   else{v=mix(violet*.8,vec3(.35,.85,1.),clamp(w,0.,1.));al=(.10+max(w,0.)*.62)*smoothstep(1.55,1.,length(h));sz=(1.4+max(w,0.)*2.2)*zs;al*=1.-dark*.85;}
+  if(k>2.5&&k<3.5)al*=1.-dark*.5;
   col=vec4(v,al);gl_PointSize=min(sz*px*q,90.);
 }`;
 const FS=`precision mediump float;uniform float solid;varying vec4 col;
@@ -321,13 +357,13 @@ gl.linkProgram(pr);gl.useProgram(pr);
 const city=gl.createBuffer(),swarm=gl.createBuffer(),lamps=new Float32Array(drones.length*18);
 const use=b=>{gl.bindBuffer(gl.ARRAY_BUFFER,b);[['a',4,0],['b',4,16],['u',1,32]].forEach(([n,c,o])=>{const l=gl.getAttribLocation(pr,n);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,c,gl.FLOAT,false,36,o)})};
 use(city);gl.bufferData(gl.ARRAY_BUFFER,all9,gl.STATIC_DRAW);
-const U={};for(const n of ['t','S','wave','px','front','far','zoom','dens','res','off','cam','obs','dist','sl','solid','link','half1','seen','A','B','sqA','sqB'])U[n]=gl.getUniformLocation(pr,n);
+const U={};for(const n of ['t','S','wave','px','front','far','zoom','dens','res','off','cam','obs','dist','sl','solid','link','half1','seen','A','B','sqA','sqB','danger','fate'])U[n]=gl.getUniformLocation(pr,n);
 gl.uniform2fv(U.sl,slits.flat());gl.uniform1f(U.dens,small?.75:1);gl.uniform1f(U.far,5);gl.uniform1f(U.half1,side/2/UNIT);
 gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.clearColor(.024,.035,.067,1);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
 const picture=(unit,n,data)=>{gl.activeTexture(gl.TEXTURE0+unit);gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,n,n,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,data)};
-for(const unit of [0,1]){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+for(const unit of [0,1,2]){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
   for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v)}
-gl.uniform1i(U.obs,0);gl.uniform1i(U.dist,1);
+gl.uniform1i(U.obs,0);gl.uniform1i(U.dist,1);gl.uniform1i(U.fate,2);
 const dtex=new Uint8Array(G*G).fill(255);picture(1,G,dtex);
 
 let spread=new Float32Array(0),far=5;
@@ -357,7 +393,7 @@ const edge=pts.filter((p,i)=>i%40===0||Math.abs(p[1])>1.3||Math.abs(p[0])>.95);
 const limit=c=>[Math.max(-1.05,Math.min(1.05,c[0])),Math.max(-1.5,Math.min(1.5,c[1]))];
 const project=(p,z,c)=>{const x=(p[0]-c[0])*z,y=(p[1]-c[1])*z,q=2.9/Math.max(.35,2.9+y*.75);return[W/2+ox+x*1.05*S*q,H/2-oy-y*.66*S*q]};
 const findFit=()=>{
-  const low=H-(W>1560?84:W>600?130:297),high=W>600?18:170;
+  const low=H-(W>1450?84:W>600?130:245),high=W>600?18:170;
   for(let z=1.2;z>.25;z-=.02){
     let c=[0,0],box;
     for(let i=0;i<12;i++){
@@ -437,6 +473,8 @@ const drawImps=()=>{
   if(pack.v>.02)for(const d of pack.list){if(d.out)continue;dots.push(d.x,d.y,6,0,0,.5*pack.v,0,0,ORANGE,d.x,d.y,6,0,1,pack.v,0,0,ORANGE);
     d.tail.forEach((q,i)=>dots.push(q[0],q[1],6,0,1,(1-(i+1)/10)*.8*pack.v,1,0,ORANGE))}
   for(const b of w.ghosts){if(T<b.t)continue;const f=(1-(T-b.t)/b.life)*(Math.random()<.75?1:.15);lines.push(b.p[0],b.p[1],6,0,1,f,1,0,GREEN,b.p[2],b.p[3],6,0,1,f,1,0,GREEN)}
+  if(swarmed.v>.02)for(const d of swarmed.list){if(!(d.glow>.02))continue;const u=d.c>.55?WARM:LILAC;dots.push(d.sx,d.sy,6,0,1,d.glow*1.25,1,0,u,d.sx,d.sy,6,0,0,d.glow*(u===LILAC?.62:.3),0,0,u);
+    if(d.c>.4)for(let i=2;i<d.tail.length;i+=2)dots.push(...d.tail[i],6,0,1,d.glow*(.5-i*.07),1,0,u)}
   if(!dots.length&&!lines.length)return;
   use(swarm);
   for(const [set,solid,shape] of [[dots,0,gl.POINTS],[lines,1,gl.LINES]])if(set.length){gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(set),gl.DYNAMIC_DRAW);gl.uniform1f(U.solid,solid);gl.drawArrays(shape,0,set.length/9)}
@@ -471,6 +509,62 @@ const haunt=dt=>{
     else roam(d,dt*(plug?.42:.17));
     if(!d.out&&w.v>.3)stamp(d.x,d.y,.0007,.8*w.v)}
 };
+const swarmed={on:false,v:0,list:[],share:1},LILAC=4,WARM=5;
+const light=d=>{d.path=[];d.line=-1;d.leg=0;
+  for(let k=0;k<6;k++){d.path=[];hopNear(d);[d.x,d.y]=d.path[0];if(Math.hypot(d.x/.9,d.y/1.05)<1)break}
+  d.born=T;d.life=14+Math.random()*22;d.tail=[]};
+const anyLine=tips.map((l,i)=>i).filter(i=>tips[i].L>60);
+const hopNear=d=>{const i=anyLine[(Math.random()*anyLine.length)|0];d.line=i;d.path=trace(i,Math.random()<.5).map(q=>[q[0]/UNIT,q[1]/UNIT]);d.leg=0};
+const glimmer=dt=>{
+  const w=swarmed;w.v+=((w.on?1:0)-w.v)*Math.min(1,dt*3);if(w.v<.01)return;
+  const awake=w.list.length*w.share;
+  w.list.forEach((d,i)=>{
+    if(T-d.born>d.life)light(d);
+    const n=Math.max(0,Math.min(N-1,((d.y/SPAN+.5)*N)|0))*N+Math.max(0,Math.min(N-1,((d.x/SPAN+.5)*N)|0)),c=coh[n];
+    d.c+=(c-d.c)*Math.min(1,dt*5);
+    d.dark=(front>0&&dtex[cell(d.x,d.y)]/255*far<front)||(late.danger>0&&allV<.5&&fates[block(d.x,d.y)]>.5);
+    roam(d,dt*(.02+.09*d.c*d.c)*(.7+.6*d.seat));
+    const f=(1-d.c)*(1-d.c),a=T*(.5+d.seat)+d.whirl,g=.055*f;
+    d.sx=d.x+g*(Math.cos(a)+.6*Math.sin(a*2.3+d.seat*9));d.sy=d.y+g*(Math.sin(a*1.3)+.6*Math.cos(a*1.9+d.seat*5));
+    d.tail.unshift([d.sx,d.sy]);if(d.tail.length>6)d.tail.length=6;
+    const age=T-d.born,fade=Math.min(1,age/1.5,(d.life-age)/1.5),want=i<awake&&!d.dark?1:0;
+    d.on+=(want-d.on)*Math.min(1,dt*(want?late.danger>.1?7:1.8:9));
+    d.glow=w.v*fade*d.on*(.35+.65*d.c+(1-d.c)*.5*Math.max(0,Math.sin(T*(1.5+2*d.seat)+d.whirl*3)))})};
+const F=16,fates=new Float32Array(F*F),pace=Float32Array.from({length:F*F},()=>Math.random()),coin=new Uint8Array(F*F),tossed=new Uint8Array(F*F),fmap=new Uint8Array(F*F);
+gl.activeTexture(gl.TEXTURE2);for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST);picture(2,F,fmap);
+const late={on:false,run:false,now:900,danger:0,load:0,flies:false,shown:-1,event:-1};
+const block=(x,y)=>Math.max(0,Math.min(F-1,((y/SPAN+.5)*F)|0))*F+Math.max(0,Math.min(F-1,((x/SPAN+.5)*F)|0));
+const loadAt=m=>{const h=m/60-.5,a=Math.max(0,Math.min(23,Math.floor(h))),b=Math.min(23,a+1),f=Math.max(0,Math.min(1,h-a));return jan.load[a]+(jan.load[b]-jan.load[a])*f};
+const dangerAt=m=>{const e=jan.events;for(let i=1;i<e.length;i++)if(m<e[i].at){const f=Math.max(0,(m-e[i-1].at)/(e[i].at-e[i-1].at));return e[i-1].danger+(e[i].danger-e[i-1].danger)*f}return 0};
+const clock=m=>{const h=Math.floor(m/60);return((h+11)%12+1)+':'+String(Math.floor(m%60)).padStart(2,'0')+(h<12?' a.m.':' p.m.')};
+const plot=()=>{
+  const svg=$('plot'),w=svg.clientWidth||290,h=svg.clientHeight||92,x=m=>(m-720)/720*w,y=v=>h-16-(v-1380)/(1760-1380)*(h-26),path=a=>a.map((p,i)=>(i?'L':'M')+x(p[0]).toFixed(1)+' '+y(p[1]).toFixed(1)).join('');
+  const real=jan.load.map((v,i)=>[i*60+30,v]).slice(12),usual=jan.usual.map(u=>[u.hour*60+30,u.load]);
+  svg.setAttribute('viewBox','0 0 '+w+' '+h);
+  svg.innerHTML='<path d="'+path(usual)+path(real.slice(5).reverse()).replace('M','L')+'Z" fill="#f15bb5" opacity=".2"/><path d="'+path(usual)+'" fill="none" stroke="#a9b6ca" stroke-width="1.5" stroke-dasharray="4 4"/><path d="'+path(real)+'" fill="none" stroke="#fee440" stroke-width="2.5" stroke-linejoin="round"/><text x="'+(w-2)+'" y="'+(y(1655)).toFixed(0)+'" text-anchor="end">usual evening</text><text x="0" y="'+(h-1)+'">Noon</text><text x="'+x(1080)+'" y="'+(h-1)+'" text-anchor="middle">6 p.m.</text><text x="'+w+'" y="'+(h-1)+'" text-anchor="end">Midnight</text><line id="nowline" y1="0" y2="'+(h-16)+'" stroke="#f1f5f9" stroke-width="1.5"/><circle id="nowdot" r="5" fill="#f1f5f9"/>';
+  late.x=x;late.y=y};
+const runs=on=>{late.run=on;$('run').textContent=on?'Pause':'Play';$('run').setAttribute('aria-label',on?'Pause':'Play')};
+const evening=dt=>{
+  const L=late;
+  if(L.on&&L.run&&!plug){const m=L.now;L.now+=dt*(m>1110&&m<1150?5:m>1150&&m<1245?14:m>1040?18:30);if(L.now>=1435){L.now=1435;runs(false)}}
+  const want=L.on?dangerAt(L.now):0;L.danger+=(want-L.danger)*Math.min(1,dt*4);if(L.danger<.002)L.danger=0;
+  L.load=L.on?loadAt(L.now):0;swarmed.share=L.on?Math.min(1,L.load/jan.mw_per_light/650):1;
+  gl.uniform1f(U.danger,L.danger);
+  if(L.danger>0){
+    for(let j=0,i=0;j<F;j++)for(let k=0;k<F;k++,i++){
+      const n=Math.min(N-1,((j+.5)/F*N)|0)*N+Math.min(N-1,((k+.5)/F*N)|0),c=coh[n];
+      if(!tossed[i]&&c>.4){tossed[i]=1;coin[i]=Math.random()<.5*Math.min(1,L.danger*1.25)?1:0}else if(tossed[i]&&c<.15)tossed[i]=0;
+      const wave1=.5+.5*Math.sin(T*(1.5+2.4*pace[i])+pace[i]*60),swing=Math.max(0,Math.min(1,(wave1-.3)*2.5));
+      const goal=tossed[i]?coin[i]*Math.min(1,L.danger*5):swing*Math.min(1,L.danger*1.15);
+      fates[i]+=(goal-fates[i])*Math.min(1,dt*8);fmap[i]=fates[i]*255}
+    picture(2,F,fmap)}
+  if(!L.on)return;
+  const m=Math.floor(L.now/5)*5===1120&&L.now>=1124?1124:Math.floor(L.now);
+  if(m!==L.shown){L.shown=m;$('clock').textContent=clock(m);$('time').value=L.now;$('time').setAttribute('aria-valuetext',clock(m));
+    const h=Math.floor(L.now/60);$('mw').textContent=jan.load[h].toLocaleString('en-CA')+' MW';$('deg').textContent=String(Math.round(jan.temp[h])).replace('-','\u2212')+' \u00b0C';
+    if(L.x){const x=L.x(L.now),l=$('nowline');l.setAttribute('x1',x);l.setAttribute('x2',x);$('nowdot').setAttribute('cx',x);$('nowdot').setAttribute('cy',L.y(loadAt(Math.max(750,Math.min(1410,L.now)))))}
+    let e=0;jan.events.forEach((q,i)=>{if(L.now>=q.at)e=i});if(e!==L.event){L.event=e;$('event').textContent=jan.events[e].text;
+      if(all&&L.danger>.1)hint(rest());else if(jan.events[e].danger>=.5)hint('Every neighbourhood is both lit and dark. Look, and it picks one.');else if(e===jan.events.length-1)hint('Nobody lost power to rotating outages that night.')}}};
 let botsOn=false,botsV=0,bond=false,bondV=0,linked=-1,next=-1,nextAt=0,me2=[0,0],sound=null,soundOn=false,before=0,me=[0,0],at=null,touched=false,lastMove=0,rings=[],waveOn=false,waveV=0,all=false,allV=0,T=0,prev=0,down=false,downAt=0,plug=false,front=0,most=0,pinch=null,dragging=null,downXY=[0,0];
 const fingers=new Map();
 const look=e=>{at=[e.clientX,e.clientY];me=toMap(...at);lastMove=T;if(!touched){touched=true;hint('Click to measure the city. Hold to pull the plug. Drag to move, scroll to zoom.')}};
@@ -502,21 +596,37 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{if(e.code==='Space'&&e.target.tagName!=='BUTTON')letGo(true)});
 $('in').onclick=()=>zoomBy(1.6);$('out').onclick=()=>zoomBy(1/1.6);$('fit').onclick=showAll;
 $('bond').onclick=()=>{bond=!bond;$('bond').setAttribute('aria-pressed',bond);
-  hint(bond?'Most areas have a twin across the river. Look at one and you see both.':START)};
+  hint(bond?'Most areas have a twin across the river. Look at one and you see both.':rest())};
 $('bots').onclick=()=>{botsOn=!botsOn;$('bots').setAttribute('aria-pressed',botsOn);
-  hint(botsOn?'Linemen guard real circuits. Wanderers just drift. Click to charge them up.':START)};
+  hint(botsOn?'Linemen guard real circuits. Wanderers just drift. Click to charge them up.':rest())};
 $('imps').onclick=()=>{const w=impish;w.on=!w.on;w.caught=0;w.grow=T;w.wait=T+.3;$('imps').setAttribute('aria-pressed',w.on);
-  hint(w.on?'Something is loose in the haze. Touch one to catch it.':START)};
+  hint(w.on?'Something is loose in the haze. Touch one to catch it.':rest())};
 $('demons').onclick=()=>{const w=pack;w.on=!w.on;w.held='';if(w.on&&!w.list.length)summon();$('demons').setAttribute('aria-pressed',w.on);
-  hint(w.on?'Maxwell\'s demons run the real lines. Hold to pull the plug and watch them panic.':START)};
+  hint(w.on?'Maxwell\'s demons run the real lines. Hold to pull the plug and watch them panic.':rest())};
+$('flies').onclick=()=>{const w=swarmed;w.on=!w.on;
+  if(w.on&&!w.list.length)w.list=Array.from({length:small?320:650},()=>{const d={x:0,y:0,c:0,on:0,glow:0,whirl:Math.random()*6.28,seat:Math.random()};light(d);d.born=T-Math.random()*d.life*.8;return d});
+  $('flies').setAttribute('aria-pressed',w.on);hint(w.on?'Every light is someone using power. Look closely and they find the wires.':rest())};
+$('jan').hidden=!jan;
+$('jan').onclick=()=>{
+  const L=late;L.on=!L.on;$('jan').setAttribute('aria-pressed',L.on);$('night').hidden=!L.on;document.body.classList.toggle('late',L.on);
+  if(L.on){L.now=900;L.shown=L.event=-1;tossed.fill(0);plot();runs(!still);if(!swarmed.on){L.flies=true;$('flies').click()}hint('One light for every '+jan.mw_per_light+' megawatts Edmonton is using.')}
+  else{runs(false);if(L.flies&&swarmed.on)$('flies').click();L.flies=false;hint(rest())}};
+$('run').onclick=()=>{if(late.now>=1435)late.now=900;runs(!late.run)};
+$('time').oninput=()=>{runs(false);late.now=+$('time').value;late.shown=-1};
+addEventListener('resize',()=>{if(late.on){plot();late.shown=-1}});
+const menu=on=>{$('menu').hidden=!on;$('open').setAttribute('aria-expanded',on)};
+$('open').onclick=()=>menu($('menu').hidden);
+$('menu').addEventListener('click',()=>{const n=$('menu').querySelectorAll('[aria-pressed=true]').length;$('open').textContent=n?'Bots: '+n:'Bots';$('open').classList.toggle('busy',n>0)});
+cv.addEventListener('pointerdown',()=>menu(false));addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('menu').hidden){menu(false);$('open').focus()}});
 $('snd').onclick=()=>{
   if(!sound){try{sound=makeSound()}catch(e){console.error(e);hint('Sound is not available in this browser.');return}}
   soundOn=!soundOn;sound.power(soundOn);$('snd').setAttribute('aria-pressed',soundOn);
-  hint(soundOn?'Overhead lines buzz. Underground lines are muffled. Move around and listen.':START)};
+  hint(soundOn?'Overhead lines buzz. Underground lines are muffled. Move around and listen.':rest())};
 document.addEventListener('visibilitychange',()=>{if(soundOn)sound.power(!document.hidden)});
-$('slit').onclick=()=>{waveOn=!waveOn;$('slit').setAttribute('aria-pressed',waveOn);hint(waveOn?'Waves squeeze through the '+NS+' places where lines cross the river, then meet on the north side.':START)};
-$('all').onclick=()=>{all=!all;$('all').setAttribute('aria-pressed',all);hint(all?'Overhead lines in the middle, underground lines around the edge and downtown.':START)};
+$('slit').onclick=()=>{waveOn=!waveOn;$('slit').setAttribute('aria-pressed',waveOn);hint(waveOn?'Waves squeeze through the '+NS+' places where lines cross the river, then meet on the north side.':rest())};
+$('all').onclick=()=>{all=!all;$('all').setAttribute('aria-pressed',all);hint(rest())};
 
+const rest=()=>all?late.on&&late.danger>.1?'What really happened: the lights stayed on.':'Overhead lines in the middle, underground lines around the edge and downtown.':START;
 const frame=now=>{
   const dt=Math.min(.05,(now-prev)/1000||.016);prev=now;T+=dt;
   const ease=1-Math.exp(-dt*9);zoom+=(aim-zoom)*ease;for(const i of [0,1])cam[i]+=(camTo[i]-cam[i])*ease;
@@ -529,7 +639,7 @@ const frame=now=>{
   if(!touched||(T-lastMove>12&&aim<=1)){const s=T*.36;me=[.6*Math.sin(s),.6*Math.sin(s*1.7+.6)]}
   if(soundOn){
     const [a,b]=near(...me),n=Math.sqrt((a+b)/busiest),lit=!(front>0&&dtex[cell(...me)]/255*far<front);
-    sound.follow({x:me[0],overhead:n*a/(a+b||1),underground:n*b/(a+b||1),lit,powered:1-out,loss:(out-before)/dt,wave:waveV,all:allV,holding:plug,returning:!plug&&front>0});
+    sound.follow({x:me[0],overhead:n*a/(a+b||1),underground:n*b/(a+b||1),lit,powered:1-out,loss:(out-before)/dt,wave:waveV,all:allV,holding:plug,returning:!plug&&front>0,dread:late.danger*(1-allV),rich:late.on?Math.max(0,Math.min(1,(late.load-1300)/450)):.6});
   }
   before=out;
   waveV+=((waveOn?1:0)-waveV)*dt*2;allV+=((all?1:0)-allV)*dt*2.2;
@@ -551,7 +661,7 @@ const frame=now=>{
     for(const r of rings){const e=Math.hypot(wx-r.p[0],wy-r.p[1])-r.r,h=Math.exp(-e*e/.016);if(h>v)v=h}
     coh[i]=v;tex[i]=v*255;
   }
-  mischief(dt);gnaw();
+  mischief(dt);gnaw();evening(dt);glimmer(dt);
   picture(0,N,tex);
   gl.uniform1f(U.t,still?T*.12:T);gl.uniform1f(U.S,S);gl.uniform1f(U.wave,waveV);gl.uniform1f(U.front,front);gl.uniform1f(U.zoom,zoom);gl.uniform1f(U.px,dpr*Math.max(1,S/520));
   gl.uniform2f(U.res,W,H);gl.uniform2f(U.off,ox,oy);gl.uniform2f(U.cam,cam[0],cam[1]);
@@ -560,7 +670,7 @@ const frame=now=>{
   if(botsV>.02){use(swarm);gl.bufferData(gl.ARRAY_BUFFER,lamps,gl.DYNAMIC_DRAW);gl.uniform1f(U.solid,0);gl.drawArrays(gl.POINTS,0,drones.length*2);use(city)}
   drawImps();
   const c=v=>Math.max(0,Math.min(N-1,((v/SPAN+.5)*N)|0)),km=(1-coh[c(me[1])*N+c(me[0])])**2*1.4/Math.pow(zoom,.6);
-  $('val').textContent=out>.004?'Gone from '+Math.round(out*100)+'% of the grid':one?'Here and '+Math.round(Math.hypot(one.x-two.x,one.y-two.y)/1000)+' km away':km<.06?'Right here':'Within '+km.toFixed(1)+' km';
+  $('val').textContent=out>.004?'Gone from '+Math.round(out*100)+'% of the grid':late.danger>.25&&allV<.5&&!one?(fates[block(...me)]>.5?'Dark here':'Still on here'):one?'Here and '+Math.round(Math.hypot(one.x-two.x,one.y-two.y)/1000)+' km away':km<.06?'Right here':'Within '+km.toFixed(1)+' km';
   $('score').textContent=impish.on?'Gremlins: '+impish.list.length+' loose, '+impish.caught+' caught':'';
   $('held').textContent=pack.on?pack.held:'';
   $('twin').textContent=one?one.buried+'% underground here, '+two.buried+'% underground there':bond?'This spot has no twin.':'';
@@ -570,7 +680,7 @@ hint(START);requestAnimationFrame(frame);
 };
 
 if(!gl)hint('This page needs WebGL, which is turned off in this browser.');
-else Promise.all(['circuits','meta','pairs'].map(n=>fetch('data/'+n+'.json').then(r=>{if(!r.ok){if(n==='pairs')return null;throw r.status}return r.json()})))
+else Promise.all(['circuits','meta','pairs','night'].map(n=>fetch('data/'+n+'.json').then(r=>{if(!r.ok){if(n==='pairs'||n==='night')return null;throw r.status}return r.json()})))
   .then(all=>start(...all))
   .catch(e=>{console.error(e);hint('The power line data did not load. If you opened this file directly, run servr::httd("docs") in R instead.')});
 }
