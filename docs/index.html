@@ -10,8 +10,8 @@
            places where lines cross the traced river, and which areas are twins
            (the closest match across the river by km, share underground, voltage, and
            street grid).
-  Imagined: The drones and gremlins, though drone patrol routes follow real
-            lines. The haze, the moving pulses, the thread between twins, the waves, the sound, and how the blackout
+  Imagined: The drones, gremlins and demons, though drones and demons travel
+            real lines. The haze, the moving pulses, the thread between twins, the waves, the sound, and how the blackout
             spreads. The sound is shaped by the real km of line near the cursor.
 -->
 <html lang="en">
@@ -36,7 +36,7 @@ p{margin:0;color:var(--soft)}
 #over b{color:var(--cyan)}#under b{color:var(--pink)}
 #read{left:24px;bottom:84px}
 #read b{display:block;font-size:30px;line-height:1.1;font-weight:600;font-variant-numeric:tabular-nums}
-#twin:not(:empty)+#score:not(:empty){display:block}
+#twin,#score,#held{display:block}
 #read span{color:var(--soft);font-size:15px}
 footer{left:24px;right:24px;bottom:20px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 button{pointer-events:auto;min-width:44px;min-height:44px;padding:0 18px;border-radius:22px;border:1px solid #2b3d60;background:#0d1526;color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
@@ -46,8 +46,8 @@ canvas.drag{cursor:grabbing}
 [hidden]{display:none!important}
 button:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
 small{font-size:13px;line-height:1.35;color:var(--soft);margin-left:auto;max-width:400px;text-align:right;padding:6px 10px;border-radius:10px;background:rgba(6,9,17,.78)}
-@media(max-width:1460px){small{margin:0;width:100%;max-width:none;text-align:left}#read{bottom:132px}}
-@media(max-width:600px){header,#read,footer{left:16px;right:16px}header{top:16px}#key{right:auto;left:16px;top:130px;text-align:left;display:flex;gap:20px;font-size:13px}#key b{font-size:17px}#key div+div{margin:0}footer{bottom:12px;gap:8px}button{padding:0 13px}.z,#fit{display:none}small{padding:0;background:none}#read{bottom:186px}}
+@media(max-width:1560px){small{margin:0;width:100%;max-width:none;text-align:left}#read{bottom:132px}}
+@media(max-width:600px){header,#read,footer{left:16px;right:16px}header{top:16px}#key{right:auto;left:16px;top:130px;text-align:left;display:flex;gap:20px;font-size:13px}#key b{font-size:17px}#key div+div{margin:0}footer{bottom:12px;gap:8px}button{padding:0 13px}.z,#fit{display:none}small{padding:0;background:none}#read{bottom:238px}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600&display=swap" rel="stylesheet">
 </head>
@@ -61,13 +61,14 @@ small{font-size:13px;line-height:1.35;color:var(--soft);margin-left:auto;max-wid
   <div id="over"><b></b>overhead</div>
   <div id="under"><b></b>underground</div>
 </div>
-<div id="read" hidden><span>Where is the power?</span><b id="val"></b><span id="twin"></span><span id="score"></span></div>
+<div id="read" hidden><span>Where is the power?</span><b id="val"></b><span id="twin"></span><span id="score"></span><span id="held"></span></div>
 <footer>
   <button id="slit" aria-pressed="false">River slits</button>
   <button id="all" aria-pressed="false">Observe everything</button>
   <button id="bond" aria-pressed="false">Entangle</button>
   <button id="bots" aria-pressed="false">Drones</button>
   <button id="imps" aria-pressed="false">Gremlins</button>
+  <button id="demons" aria-pressed="false">Demons</button>
   <button id="snd" aria-pressed="false">Sound</button>
   <button id="in" class="z" aria-label="Zoom in">+</button>
   <button id="out" class="z" aria-label="Zoom out">−</button>
@@ -178,12 +179,12 @@ const makeSound=()=>{
     }};
 };
 
-const reach=at=>{
+const reach=(at,drag)=>{
   const s=at.map(p=>cell(p[0],p[1])),Q=[[...s]],best=new Int32Array(G*G).fill(1e9),N8=[[-1,0,1],[1,0,1],[0,-1,1],[0,1,1],[-1,-1,1.414],[1,-1,1.414],[-1,1,1.414],[1,1,1.414]];for(const i of s)best[i]=0;
   for(let d=0;d<Q.length;d++){const b=Q[d];if(!b)continue;Q[d]=0;
     for(const i of b){if(best[i]!==d)continue;const x=i%G,y=(i/G)|0;
       for(const [h,v,m] of N8){const X=x+h,Y=y+v;if(X<0||Y<0||X>=G||Y>=G)continue;
-        const n=Y*G+X,e=d+Math.round((cost[n]===WATER?900:cost[n])*m);
+        const n=Y*G+X,e=d+Math.round((cost[n]===WATER?900:cost[n])*m+(drag?drag[n]:0));
         if(e<best[n]){best[n]=e;(Q[e]||(Q[e]=[])).push(n)}}}}
   return best;
 };
@@ -279,7 +280,7 @@ void main(){
     al*=1.-dark*.93;sz*=1.-dark*.3;v=mix(v,vec3(.75,.2,.35),dark);
     v=mix(v,vec3(1.,.8,.45),edge2);al+=edge2*.75;sz+=edge2*1.7*zs;
   }else if(k<2.5){v=vec3(.14,.40,.85);al=.26+.1*sin(t+b.x*30.);sz=2.2*zs;}
-  else if(k>5.5){v=mix(mix(vec3(1.,.78,.3),vec3(.6,.97,1.),min(u,1.)),vec3(.62,1.,.22),step(1.5,u));v=mix(v,vec3(1.),max(a.w*.7,b.x*(1.-b.z)));al=b.y*(b.x>.5?1.:.5+.3*a.w);sz=(b.x>.5?4.6:20.+12.*a.w)*mix(1.,zs,.45);}
+  else if(k>5.5){v=mix(mix(vec3(1.,.78,.3),vec3(.6,.97,1.),min(u,1.)),vec3(.62,1.,.22),step(1.5,u));v=mix(v,vec3(1.,.36,.06),step(2.5,u));v=mix(v,vec3(1.),max(a.w*.7,b.x*(1.-b.z)));al=b.y*(b.x>.5?1.:.5+.3*a.w);sz=(b.x>.5?4.6:20.+12.*a.w)*mix(1.,zs,.45);}
   else if(k>4.5){v=mix(vec3(.62,.5,1.),vec3(1.),b.y*.7);al=link*(.4+.12*sin(t*5.));sz=(1.9+1.5*b.z)*mix(1.,zs,.5);}
   else if(k>3.5){v=mix(line,vec3(1.,.8,.45),edge2);al=(c*c*(1.+twin*.6)*mix(1.,.4,link*seen*(1.-twin))+edge2*.5)*(1.-dark*.9)*smoothstep(1.15,2.2,zoom);sz=1.;}
   else{v=mix(violet*.8,vec3(.35,.85,1.),clamp(w,0.,1.));al=(.10+max(w,0.)*.62)*smoothstep(1.55,1.,length(h));sz=(1.4+max(w,0.)*2.2)*zs;al*=1.-dark*.85;}
@@ -304,7 +305,33 @@ gl.uniform1i(U.obs,0);gl.uniform1i(U.dist,1);
 const dtex=new Uint8Array(G*G).fill(255);picture(1,G,dtex);
 
 let spread=new Float32Array(0),far=5;
-const unplug=at=>{const best=reach(at);spread=Float32Array.from(homes,q=>best[q]*scale).sort();far=spread[spread.length-1]+.1;
+const bankOf=Uint8Array.from(pts,p=>north(p[0],p[1])?1:0),gates=slits.map(()=>[]),mid=new Set();
+for(let i=1;i<river.length;i++)along(river[i-1],river[i],.003,(x,y)=>{for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)mid.add(cell(x+a*SPAN/G,y+b*SPAN/G))});
+for(const q of mid)if(cost[q]===LINE){const x=((q%G+.5)/G-.5)*SPAN,y=(((q/G|0)+.5)/G-.5)*SPAN;let b=0,m=9;slits.forEach((p,i)=>{const e=Math.hypot(p[0]-x,p[1]-y);if(e<m){m=e;b=i}});gates[b].push(q)}
+const ORANGE=3,pack={on:false,v:0,list:[],plan:null,from:0,to:0,held:''},LEND=.2;
+const arrival=(best,bank)=>{let m=1e9;for(let i=0;i<homes.length;i++)if(bankOf[i]!==bank&&best[homes[i]]<m)m=best[homes[i]];return m*scale};
+const defend=(at,best)=>{
+  const bank=north(...at[0])?1:0,both=at.some(p=>(north(...p)?1:0)!==bank),drag=new Float32Array(G*G),posts=[],free=pack.list.length;let river1=0;
+  if(!both){
+    const g=gates.map((c,i)=>({c,i,at:c.reduce((m,q)=>Math.min(m,best[q]),1e9)*scale,n:0})).filter(o=>o.c.length);
+    river1=Math.round(free*.62);
+    for(let k=0;k<river1;k++){let o=g[0];for(const x of g)if(x.at+x.n*LEND<o.at+o.n*LEND)o=x;o.n++}
+    for(const o of g)if(o.n){for(const q of o.c)drag[q]+=o.n*LEND/scale/2.4;for(let k=0;k<o.n;k++)posts.push({x:slits[o.i][0],y:slits[o.i][1],cells:o.c})}
+  }
+  const camps=[];
+  for(let k=0;k<400&&camps.length<Math.floor((free-river1)/3);k++){
+    const i=(Math.random()*pts.length)|0,[x,y]=pts[i],d=best[homes[i]]*scale;
+    if(d<.28||d>1.35||(!both&&bankOf[i]!==bank)||Math.hypot(x/.85,y/.95)>1||camps.some(c=>Math.hypot(c[0]-x,c[1]-y)<.24))continue;
+    camps.push([x,y]);
+    const R=9,cx=homes[i]%G,cy=homes[i]/G|0;for(let b=-R;b<=R;b++)for(let a=-R;a<=R;a++)if(a*a+b*b<=R*R&&cx+a>=0&&cy+b>=0&&cx+a<G&&cy+b<G)drag[(cy+b)*G+cx+a]+=.62/scale/R;
+    for(let n=0;n<3;n++)posts.push({x,y,cells:[homes[i]]})}
+  const idle=new Set(pack.list);for(const d of idle)d.post=null;
+  for(const o of posts){let b=null,m=1e9;for(const d of idle){const e=Math.hypot(d.x-o.x,d.y-o.y);if(e<m){m=e;b=d}}if(!b)break;b.post=o;idle.delete(b)}
+  return{drag,posts,bank,both}};
+const unplug=at=>{let best=reach(at);pack.plan=null;pack.from=pack.to=0;pack.held='';
+  if(pack.on&&pack.list.length){const plan=pack.plan=defend(at,best);pack.from=arrival(best,plan.bank);best=reach(at,plan.drag);pack.to=arrival(best,plan.bank);
+    for(const o of plan.posts)o.falls=o.cells.reduce((m,q)=>Math.max(m,best[q]),0)*scale}
+spread=Float32Array.from(homes,q=>best[q]*scale).sort();far=spread[spread.length-1]+.1;
   for(let i=0;i<G*G;i++)dtex[i]=Math.min(255,best[i]*scale/far*255);picture(1,G,dtex);gl.uniform1f(U.far,far)};
 const lost=f=>{let a=0,b=spread.length;while(a<b){const m=(a+b)>>1;spread[m]<f?a=m+1:b=m}return spread.length?a/spread.length:0};
 
@@ -314,7 +341,7 @@ const edge=pts.filter((p,i)=>i%40===0||Math.abs(p[1])>1.3||Math.abs(p[0])>.95);
 const limit=c=>[Math.max(-1.05,Math.min(1.05,c[0])),Math.max(-1.5,Math.min(1.5,c[1]))];
 const project=(p,z,c)=>{const x=(p[0]-c[0])*z,y=(p[1]-c[1])*z,q=2.9/Math.max(.35,2.9+y*.75);return[W/2+ox+x*1.05*S*q,H/2-oy-y*.66*S*q]};
 const findFit=()=>{
-  const low=H-(W>1460?84:W>600?130:245),high=W>600?18:170;
+  const low=H-(W>1560?84:W>600?130:297),high=W>600?18:170;
   for(let z=1.2;z>.25;z-=.02){
     let c=[0,0],box;
     for(let i=0;i<12;i++){
@@ -390,12 +417,44 @@ const gnaw=()=>{for(const g of impish.list){const R=.17,k=Math.min(1,(T-g.born)/
 const drawImps=()=>{
   const dots=[],lines=[],w=impish;
   for(const g of w.list){const f=Math.min(1,(T-g.born)*2)*(.55+.45*Math.sin(T*23+g.born*9)*Math.sin(T*7.3)),jx=(Math.random()-.5)*.006/zoom,jy=(Math.random()-.5)*.006/zoom;for(const c of [0,1])dots.push(g.x+jx,g.y+jy,6,0,c,c?1:.75*f+.35,0,0,GREEN)}
-  for(const b of w.bits)dots.push(b.x,b.y,6,0,1,1-(T-b.t)/b.life,1,0,GREEN);
+  for(const b of w.bits)dots.push(b.x,b.y,6,0,1,1-(T-b.t)/b.life,1,0,b.c||GREEN);
+  if(pack.v>.02)for(const d of pack.list){if(d.out)continue;dots.push(d.x,d.y,6,0,0,.5*pack.v,0,0,ORANGE,d.x,d.y,6,0,1,pack.v,0,0,ORANGE);
+    d.tail.forEach((q,i)=>dots.push(q[0],q[1],6,0,1,(1-(i+1)/10)*.8*pack.v,1,0,ORANGE))}
   for(const b of w.ghosts){if(T<b.t)continue;const f=(1-(T-b.t)/b.life)*(Math.random()<.75?1:.15);lines.push(b.p[0],b.p[1],6,0,1,f,1,0,GREEN,b.p[2],b.p[3],6,0,1,f,1,0,GREEN)}
   if(!dots.length&&!lines.length)return;
   use(swarm);
   for(const [set,solid,shape] of [[dots,0,gl.POINTS],[lines,1,gl.LINES]])if(set.length){gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(set),gl.DYNAMIC_DRAW);gl.uniform1f(U.solid,solid);gl.drawArrays(shape,0,set.length/9)}
   use(city)};
+const hop=d=>{
+  const e=d.path.length?d.path[d.path.length-1].map(v=>v*UNIT):null,open=e?(ends.get(spot(...e))||[]).filter(i=>i!==d.line):[];
+  if(e&&!open.length){d.path.reverse();d.s=0;d.leg=0;return}
+  let i;if(open.length){open.sort((a,b)=>tips[b].L-tips[a].L);i=open[(Math.random()*Math.min(3,open.length))|0]}else i=starts[(Math.random()*starts.length)|0];
+  d.line=i;const t=tips[i],flip=e&&Math.hypot(t.b[0]-e[0],t.b[1]-e[1])<Math.hypot(t.a[0]-e[0],t.a[1]-e[1]);
+  d.path=trace(i,flip).map(q=>[q[0]/UNIT,q[1]/UNIT]);d.s=0;d.leg=0};
+const summon=()=>{pack.list=Array.from({length:48},()=>{const d={path:[],line:-1,tail:[],post:null,out:false,whirl:Math.random()*6.28,seat:Math.random()};
+  for(let k=0;k<12;k++){d.path=[];hop(d);[d.x,d.y]=d.path[0];if(Math.hypot(d.x/.85,d.y/.95)<1)break}return d})};
+const roam=(d,go)=>{for(let k=0;k<40&&go>0;k++){
+  if(d.leg>=d.path.length-1){hop(d);if(d.path.length<2)return;[d.x,d.y]=d.path[0]}
+  const q=d.path[d.leg+1],e=Math.hypot(q[0]-d.x,q[1]-d.y);if(e<=go){d.x=q[0];d.y=q[1];d.leg++;go-=e}else{d.x+=(q[0]-d.x)/e*go;d.y+=(q[1]-d.y)/e*go;go=0}}};
+const haunt=dt=>{
+  const w=pack,fighting=w.plan&&front>0;w.v+=((w.on?1:0)-w.v)*Math.min(1,dt*4);if(w.v<.01)return;
+  if(plug&&w.plan&&!w.plan.both){
+    const side=w.plan.bank?'south':'north';
+    if(front>=w.from&&!w.t0){w.t0=T}
+    if(front>=w.to&&w.t0&&!w.t1){w.t1=T;w.held='Demons bought the '+side+' side '+(w.t1-w.t0).toFixed(1)+' extra seconds.'}
+    else if(w.t0&&!w.t1)w.held='Demons are holding the river.'}
+  for(const d of w.list){
+    d.tail.unshift([d.x,d.y]);d.tail.length=Math.min(d.tail.length,9);
+    const o=fighting?d.post:null,gone=!!o&&front>o.falls;
+    if(gone&&!d.out&&plug)for(let i=0;i<7;i++){const a=Math.random()*6.28,v=.05+Math.random()*.12;impish.bits.push({x:d.x,y:d.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,t:T,life:.3+Math.random()*.4,c:ORANGE})}
+    d.out=gone;
+    if(o){
+      d.whirl+=dt*(5+5*d.seat);const fear=Math.max(0,1-(o.falls-front)/.5),q=.012+.03*d.seat-.012*fear,x=o.x+Math.cos(d.whirl)*q*1.4,y=o.y+Math.sin(d.whirl*(d.seat>.5?1:-1))*q,e=Math.hypot(x-d.x,y-d.y),go=Math.min(e,dt*1.6);
+      if(e>1e-5){d.x+=(x-d.x)/e*go;d.y+=(y-d.y)/e*go}d.away=true}
+    else if(d.away){const q=d.path[Math.min(d.leg,d.path.length-1)],e=Math.hypot(q[0]-d.x,q[1]-d.y),go=dt*.8;if(e<=go){[d.x,d.y]=q;d.away=false}else{d.x+=(q[0]-d.x)/e*go;d.y+=(q[1]-d.y)/e*go}}
+    else roam(d,dt*(plug?.42:.17));
+    if(!d.out&&w.v>.3)stamp(d.x,d.y,.0007,.8*w.v)}
+};
 let botsOn=false,botsV=0,bond=false,bondV=0,linked=-1,next=-1,nextAt=0,me2=[0,0],sound=null,soundOn=false,before=0,me=[0,0],at=null,touched=false,lastMove=0,rings=[],waveOn=false,waveV=0,all=false,allV=0,T=0,prev=0,down=false,downAt=0,plug=false,front=0,most=0,pinch=null,dragging=null,downXY=[0,0];
 const fingers=new Map();
 const look=e=>{at=[e.clientX,e.clientY];me=toMap(...at);lastMove=T;if(!touched){touched=true;hint('Click to measure the city. Hold to pull the plug. Drag to move, scroll to zoom.')}};
@@ -431,6 +490,8 @@ $('bots').onclick=()=>{botsOn=!botsOn;$('bots').setAttribute('aria-pressed',bots
   hint(botsOn?'Linemen guard real circuits. Wanderers just drift. Click to charge them up.':START)};
 $('imps').onclick=()=>{const w=impish;w.on=!w.on;w.caught=0;w.grow=T;w.wait=T+.3;$('imps').setAttribute('aria-pressed',w.on);
   hint(w.on?'Something is loose in the haze. Touch one to catch it.':START)};
+$('demons').onclick=()=>{const w=pack;w.on=!w.on;w.held='';if(w.on&&!w.list.length)summon();$('demons').setAttribute('aria-pressed',w.on);
+  hint(w.on?'Maxwell\'s demons run the real lines. Hold to pull the plug and watch them panic.':START)};
 $('snd').onclick=()=>{
   if(!sound){try{sound=makeSound()}catch(e){console.error(e);hint('Sound is not available in this browser.');return}}
   soundOn=!soundOn;sound.power(soundOn);$('snd').setAttribute('aria-pressed',soundOn);
@@ -442,8 +503,8 @@ $('all').onclick=()=>{all=!all;$('all').setAttribute('aria-pressed',all);hint(al
 const frame=now=>{
   const dt=Math.min(.05,(now-prev)/1000||.016);prev=now;T+=dt;
   const ease=1-Math.exp(-dt*9);zoom+=(aim-zoom)*ease;for(const i of [0,1])cam[i]+=(camTo[i]-cam[i])*ease;
-  if(down&&!plug&&T-downAt>.28){if(front<=0){unplug(linked>=0?[me,me2]:[me]);most=0}plug=true;if(soundOn)sound.clunk();hint(linked>=0?'Pull one plug and its twin goes dark too. Let go to bring them back.':'Let go to bring it back.')}
-  if(plug){front=Math.min(far,front+dt*far*(.05+Math.min(.11,(T-downAt)*.022)));lastMove=T}
+  if(down&&!plug&&T-downAt>.28){if(front<=0){unplug(linked>=0?[me,me2]:[me]);most=0;pack.t0=pack.t1=0}plug=true;if(soundOn)sound.clunk();hint(pack.plan&&!pack.plan.both?'The demons are trying to save the other side. Keep holding.':linked>=0?'Pull one plug and its twin goes dark too. Let go to bring them back.':'Let go to bring it back.')}
+  if(plug){front=Math.min(far,front+dt*far*(.05+Math.min(.11,(T-downAt)*.022))*(pack.on&&pack.t0&&!pack.t1?.42:1));lastMove=T}
   else front=Math.max(0,front-dt*(far*.28+front*.55));
   const out=front>0?lost(front-.03):0;most=Math.max(most,out);
   if(at&&!plug)me=toMap(...at);
@@ -462,7 +523,7 @@ const frame=now=>{
   const one=linked>=0?areas[linked]:null,two=one?areas[one.partner]:null;
   if(one){me2=[me[0]+(two.x-one.x)/UNIT,me[1]+(two.y-one.y)/UNIT];gl.uniform2f(U.sqA,one.x/UNIT,one.y/UNIT);gl.uniform2f(U.sqB,two.x/UNIT,two.y/UNIT);gl.uniform2f(U.A,me[0],me[1]);gl.uniform2f(U.B,me2[0],me2[1])}
   bondV+=((one?1:0)-bondV)*Math.min(1,dt*(one?11:7));gl.uniform1f(U.link,bondV);gl.uniform1f(U.seen,allV);
-  botsV+=((botsOn?1:0)-botsV)*Math.min(1,dt*3);fly(dt,rings,botsV);
+  botsV+=((botsOn?1:0)-botsV)*Math.min(1,dt*3);fly(dt,rings,botsV);haunt(dt);
   const fade=Math.exp(-dt*.7),wide2=.075/Math.pow(zoom,1.3);
   for(let j=0,i=0;j<N;j++)for(let x=0;x<N;x++,i++){
     const wx=((x+.5)/N-.5)*SPAN,wy=((j+.5)/N-.5)*SPAN;
@@ -483,6 +544,7 @@ const frame=now=>{
   const c=v=>Math.max(0,Math.min(N-1,((v/SPAN+.5)*N)|0)),km=(1-coh[c(me[1])*N+c(me[0])])**2*1.4/Math.pow(zoom,.6);
   $('val').textContent=out>.004?'Gone from '+Math.round(out*100)+'% of the grid':one?'Here and '+Math.round(Math.hypot(one.x-two.x,one.y-two.y)/1000)+' km away':km<.06?'Right here':'Within '+km.toFixed(1)+' km';
   $('score').textContent=impish.on?'Gremlins: '+impish.list.length+' loose, '+impish.caught+' caught':'';
+  $('held').textContent=pack.on?pack.held:'';
   $('twin').textContent=one?one.buried+'% underground here, '+two.buried+'% underground there':bond?'This spot has no twin.':'';
   requestAnimationFrame(frame);
 };
