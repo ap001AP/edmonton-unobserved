@@ -8,9 +8,10 @@
   Run:     From the project root in R, servr::httd("docs")
   Real:    Line positions, overhead or underground, voltage, km totals, and the
            places where lines cross the traced river, and which areas are twins
-           (the closest match across the river by km, share buried, voltage, and
+           (the closest match across the river by km, share underground, voltage, and
            street grid).
-  Imagined: The haze, the moving pulses, the thread between twins, the waves, the sound, and how the blackout
+  Imagined: The drones and gremlins, though drone patrol routes follow real
+            lines. The haze, the moving pulses, the thread between twins, the waves, the sound, and how the blackout
             spreads. The sound is shaped by the real km of line near the cursor.
 -->
 <html lang="en">
@@ -35,6 +36,7 @@ p{margin:0;color:var(--soft)}
 #over b{color:var(--cyan)}#under b{color:var(--pink)}
 #read{left:24px;bottom:84px}
 #read b{display:block;font-size:30px;line-height:1.1;font-weight:600;font-variant-numeric:tabular-nums}
+#twin:not(:empty)+#score:not(:empty){display:block}
 #read span{color:var(--soft);font-size:15px}
 footer{left:24px;right:24px;bottom:20px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 button{pointer-events:auto;min-width:44px;min-height:44px;padding:0 18px;border-radius:22px;border:1px solid #2b3d60;background:#0d1526;color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
@@ -43,8 +45,8 @@ button[aria-pressed=true]{background:var(--cyan);border-color:var(--cyan);color:
 canvas.drag{cursor:grabbing}
 [hidden]{display:none!important}
 button:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
-small{font-size:13px;line-height:1.35;color:var(--soft);margin-left:auto;max-width:440px;text-align:right;padding:6px 10px;border-radius:10px;background:rgba(6,9,17,.78)}
-@media(max-width:1240px){small{margin:0;width:100%;max-width:none;text-align:left}#read{bottom:132px}}
+small{font-size:13px;line-height:1.35;color:var(--soft);margin-left:auto;max-width:400px;text-align:right;padding:6px 10px;border-radius:10px;background:rgba(6,9,17,.78)}
+@media(max-width:1460px){small{margin:0;width:100%;max-width:none;text-align:left}#read{bottom:132px}}
 @media(max-width:600px){header,#read,footer{left:16px;right:16px}header{top:16px}#key{right:auto;left:16px;top:130px;text-align:left;display:flex;gap:20px;font-size:13px}#key b{font-size:17px}#key div+div{margin:0}footer{bottom:12px;gap:8px}button{padding:0 13px}.z,#fit{display:none}small{padding:0;background:none}#read{bottom:186px}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600&display=swap" rel="stylesheet">
@@ -59,16 +61,18 @@ small{font-size:13px;line-height:1.35;color:var(--soft);margin-left:auto;max-wid
   <div id="over"><b></b>overhead</div>
   <div id="under"><b></b>underground</div>
 </div>
-<div id="read" hidden><span>Where is the power?</span><b id="val"></b><span id="twin"></span></div>
+<div id="read" hidden><span>Where is the power?</span><b id="val"></b><span id="twin"></span><span id="score"></span></div>
 <footer>
   <button id="slit" aria-pressed="false">River slits</button>
   <button id="all" aria-pressed="false">Observe everything</button>
   <button id="bond" aria-pressed="false">Entangle</button>
+  <button id="bots" aria-pressed="false">Drones</button>
+  <button id="imps" aria-pressed="false">Gremlins</button>
   <button id="snd" aria-pressed="false">Sound</button>
   <button id="in" class="z" aria-label="Zoom in">+</button>
   <button id="out" class="z" aria-label="Zoom out">−</button>
   <button id="fit">Whole map</button>
-  <small>Real line locations: EPCOR, via Edmonton Open Data. The river is approximate. Haze, pulses, sound and blackout are imagined.</small>
+  <small>Line locations and figures are real: EPCOR, via Edmonton Open Data. The river is approximate. Haze, sound, blackouts and bots are imagined.</small>
 </footer>
 <script>
 {
@@ -153,6 +157,8 @@ const makeSound=()=>{
         const g=gain(0,tone),at=n+i*.07;
         g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime([.36,.3,.24,.2,.14][i],at+.28);g.gain.setTargetAtTime(0,at+.7,.9);
         for(const c of [-4,4]){const o=ctx.createOscillator();o.setPeriodicWave(pipe);o.frequency.value=f;o.detune.value=c;o.connect(g);o.start(at);o.stop(at+6)}})},
+    chime:()=>{blip(1318.5,1318,1.5,.03,1);blip(1975.5,1975,1.1,.014,1)},
+    fizz:level=>{const g=gain(0,pan),f=filter('bandpass',2600,.6,g),n=ctx.currentTime;g.connect(gain(.5,hall));noise.connect(f);g.gain.setValueAtTime(level,n);g.gain.exponentialRampToValueAtTime(.0001,n+.7);setTimeout(()=>noise.disconnect(f),900)},
     clunk:()=>{blip(120,27,2.4,.6,.8);nextBeat=ctx.currentTime+1.6},
     follow:({x,overhead,underground,lit,powered,loss,wave,all,holding,returning})=>{
       const dark=1-powered,gone=dark>.985;
@@ -198,6 +204,25 @@ const count=D.length/9,NS=slits.length,wireCount=wires.length/5*2,all9=new Float
 all9.set(D);
 for(let i=0,o=D.length;i<wires.length;i+=5)for(const e of [0,2]){all9[o]=wires[i+e];all9[o+1]=wires[i+e+1];all9[o+2]=4;all9[o+3]=core[cell(wires[i+e],wires[i+e+1])]*scale;all9[o+8]=classes[wires[i+4]].service==='underground'?1:0;o+=9}
 
+const ends=new Map(),spot=(x,y)=>Math.round(x/15)+','+Math.round(y/15),tips=records.map(r=>{let x=r[1],y=r[2],L=0;for(let i=3;i<r.length;i+=2){L+=Math.hypot(r[i],r[i+1]);x+=r[i];y+=r[i+1]}return{a:[r[1],r[2]],b:[x,y],L}});
+tips.forEach((l,i)=>{for(const e of [l.a,l.b]){const k=spot(...e);if(!ends.has(k))ends.set(k,[]);ends.get(k).push(i)}});
+const trace=(i,flip)=>{const r=records[i],p=[[r[1],r[2]]];for(let j=3;j<r.length;j+=2){const q=p[p.length-1];p.push([q[0]+r[j],q[1]+r[j+1]])}return flip?p.reverse():p};
+const walk=(first,goal)=>{
+  const seen=new Set([first]);let path=trace(first,false),L=tips[first].L;
+  while(L<goal){
+    const e=path[path.length-1],open=(ends.get(spot(...e))||[]).filter(i=>!seen.has(i));if(!open.length)break;
+    open.sort((a,b)=>tips[b].L-tips[a].L);const i=open[0];seen.add(i);
+    path=path.concat(trace(i,Math.hypot(tips[i].b[0]-e[0],tips[i].b[1]-e[1])<Math.hypot(tips[i].a[0]-e[0],tips[i].a[1]-e[1])).slice(1));L+=tips[i].L}
+  return{path:path.map(q=>[q[0]/UNIT,q[1]/UNIT]),reach:Math.hypot(path[0][0]-path[path.length-1][0],path[0][1]-path[path.length-1][1])}};
+const starts=tips.map((l,i)=>i).filter(i=>tips[i].L>250),tries=[];for(let n=0;n<900;n++)tries.push(walk(starts[(rnd()*starts.length)|0],9000));
+tries.sort((a,b)=>b.reach-a.reach);
+const routes=[];for(const c of tries){const m=c.path[c.path.length>>1];if(routes.length<4&&Math.hypot(...m)<.95&&routes.every(o=>Math.hypot(o.path[o.path.length>>1][0]-m[0],o.path[o.path.length>>1][1]-m[1])>.5))routes.push(c)}
+const runner=path=>{const d=[0];for(let i=1;i<path.length;i++)d.push(d[i-1]+Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]));const total=d[d.length-1];
+  const point=s=>{let a=0,b=d.length-1;while(b-a>1){const m=(a+b)>>1;d[m]<=s?a=m:b=m}const f=(s-d[a])/(d[b]-d[a]||1);return[path[a][0]+(path[b][0]-path[a][0])*f,path[a][1]+(path[b][1]-path[a][1])*f]};
+  const beads=[];for(let s=0;s<=total;s+=.018)beads.push(point(s));return{point,total,beads}};
+const drones=[...routes.map(o=>({kind:0,...runner(o.path),s:0,dir:1,speed:.045})),{kind:1,...runner(river.slice(1,-1)),s:.9,dir:1,speed:.07},...[0,1,2,3,4].map(()=>({kind:2,x:(rnd()-.5)*1.2,y:(rnd()-.5)*1.4,turn:rnd()*6.28,speed:.1}))];
+for(const b of drones){b.charge=0;b.x=b.x||0;b.y=b.y||0}
+
 const VS=`precision highp float;
 attribute vec4 a,b;attribute float u;
 uniform float t,S,wave,px,front,far,zoom,dens;uniform float link,half1,seen;uniform vec2 res,off,cam,A,B,sqA,sqB;uniform vec2 sl[${NS}];uniform sampler2D obs,dist;
@@ -220,7 +245,7 @@ void main(){
   vec2 p=h+f*m*vec2(cos(ang),sin(ang*1.3+b.z*6.));
   float z=f*(.04+.14*b.z)/pow(zoom,.6)*(1.+.5*sin(t*.8+b.x*20.));
   z+=k>2.5&&k<3.5?.018*sin(h.x*9.+t*1.1)*cos(h.y*8.-t*.8):0.;
-  if(k>4.5){
+  if(k>4.5&&k<5.5){
     float s1=a.w,len=length(B-A);
     vec2 across=vec2(A.y-B.y,B.x-A.x)*(B.y>A.y?1.:-1.);
     float strand=floor(b.x*3.)-1.,bow=sin(3.1416*s1);
@@ -254,10 +279,11 @@ void main(){
     al*=1.-dark*.93;sz*=1.-dark*.3;v=mix(v,vec3(.75,.2,.35),dark);
     v=mix(v,vec3(1.,.8,.45),edge2);al+=edge2*.75;sz+=edge2*1.7*zs;
   }else if(k<2.5){v=vec3(.14,.40,.85);al=.26+.1*sin(t+b.x*30.);sz=2.2*zs;}
+  else if(k>5.5){v=mix(mix(vec3(1.,.78,.3),vec3(.6,.97,1.),min(u,1.)),vec3(.62,1.,.22),step(1.5,u));v=mix(v,vec3(1.),max(a.w*.7,b.x*(1.-b.z)));al=b.y*(b.x>.5?1.:.5+.3*a.w);sz=(b.x>.5?4.6:20.+12.*a.w)*mix(1.,zs,.45);}
   else if(k>4.5){v=mix(vec3(.62,.5,1.),vec3(1.),b.y*.7);al=link*(.4+.12*sin(t*5.));sz=(1.9+1.5*b.z)*mix(1.,zs,.5);}
   else if(k>3.5){v=mix(line,vec3(1.,.8,.45),edge2);al=(c*c*(1.+twin*.6)*mix(1.,.4,link*seen*(1.-twin))+edge2*.5)*(1.-dark*.9)*smoothstep(1.15,2.2,zoom);sz=1.;}
   else{v=mix(violet*.8,vec3(.35,.85,1.),clamp(w,0.,1.));al=(.10+max(w,0.)*.62)*smoothstep(1.55,1.,length(h));sz=(1.4+max(w,0.)*2.2)*zs;al*=1.-dark*.85;}
-  col=vec4(v,al);gl_PointSize=min(sz*px*q,40.);
+  col=vec4(v,al);gl_PointSize=min(sz*px*q,90.);
 }`;
 const FS=`precision mediump float;uniform float solid;varying vec4 col;
 void main(){float d=solid>.5?0.:length(gl_PointCoord-.5);gl_FragColor=vec4(col.rgb*col.a*smoothstep(.5,.15,d),1.);}`;
@@ -265,8 +291,9 @@ void main(){float d=solid>.5?0.:length(gl_PointCoord-.5);gl_FragColor=vec4(col.r
 const pr=gl.createProgram();
 for(const [ty,src] of [[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,FS]]){const s=gl.createShader(ty);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(s));gl.attachShader(pr,s)}
 gl.linkProgram(pr);gl.useProgram(pr);
-gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,all9,gl.STATIC_DRAW);
-[['a',4,0],['b',4,16],['u',1,32]].forEach(([n,c,o])=>{const l=gl.getAttribLocation(pr,n);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,c,gl.FLOAT,false,36,o)});
+const city=gl.createBuffer(),swarm=gl.createBuffer(),lamps=new Float32Array(drones.length*18);
+const use=b=>{gl.bindBuffer(gl.ARRAY_BUFFER,b);[['a',4,0],['b',4,16],['u',1,32]].forEach(([n,c,o])=>{const l=gl.getAttribLocation(pr,n);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,c,gl.FLOAT,false,36,o)})};
+use(city);gl.bufferData(gl.ARRAY_BUFFER,all9,gl.STATIC_DRAW);
 const U={};for(const n of ['t','S','wave','px','front','far','zoom','dens','res','off','cam','obs','dist','sl','solid','link','half1','seen','A','B','sqA','sqB'])U[n]=gl.getUniformLocation(pr,n);
 gl.uniform2fv(U.sl,slits.flat());gl.uniform1f(U.dens,small?.75:1);gl.uniform1f(U.far,5);gl.uniform1f(U.half1,side/2/UNIT);
 gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.clearColor(.024,.035,.067,1);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
@@ -287,7 +314,7 @@ const edge=pts.filter((p,i)=>i%40===0||Math.abs(p[1])>1.3||Math.abs(p[0])>.95);
 const limit=c=>[Math.max(-1.05,Math.min(1.05,c[0])),Math.max(-1.5,Math.min(1.5,c[1]))];
 const project=(p,z,c)=>{const x=(p[0]-c[0])*z,y=(p[1]-c[1])*z,q=2.9/Math.max(.35,2.9+y*.75);return[W/2+ox+x*1.05*S*q,H/2-oy-y*.66*S*q]};
 const findFit=()=>{
-  const low=H-(W>1240?84:W>600?130:245),high=W>600?18:170;
+  const low=H-(W>1460?84:W>600?130:245),high=W>600?18:170;
   for(let z=1.2;z>.25;z-=.02){
     let c=[0,0],box;
     for(let i=0;i<12;i++){
@@ -312,14 +339,73 @@ const slide=(from,to)=>{
   const a=flat(...from),b=flat(...to);fitted=false;
   camTo=limit(camTo.map((v,i)=>v+(a[i]-b[i])/aim));cam=[...camTo];zoom=aim};
 
-let bond=false,bondV=0,linked=-1,next=-1,nextAt=0,me2=[0,0],sound=null,soundOn=false,before=0,me=[0,0],at=null,touched=false,lastMove=0,rings=[],waveOn=false,waveV=0,all=false,allV=0,T=0,prev=0,down=false,downAt=0,plug=false,front=0,most=0,pinch=null,dragging=null,downXY=[0,0];
+const stamp=(x,y,r2,level)=>{const R=Math.sqrt(r2)*2.4,at=v=>((v/SPAN+.5)*N)|0;
+  for(let j=Math.max(0,at(y-R));j<=Math.min(N-1,at(y+R));j++)for(let i=Math.max(0,at(x-R));i<=Math.min(N-1,at(x+R));i++){
+    const wx=((i+.5)/N-.5)*SPAN-x,wy=((j+.5)/N-.5)*SPAN-y,v=level*Math.min(1,1.4*Math.exp(-(wx*wx+wy*wy)/r2)),n=j*N+i;if(v>coh[n])coh[n]=v}};
+const fly=(dt,rings,on)=>{
+  for(const b of drones){
+    for(const r of rings)if(Math.abs(Math.hypot(b.x-r.p[0],b.y-r.p[1])-r.r)<.05)b.charge=1;
+    b.charge*=Math.exp(-dt*.28);const step=b.speed*(1+3.2*b.charge)*dt;
+    if(b.kind<2){b.s+=b.dir*step;if(b.s>b.total||b.s<0){b.dir*=-1;b.s=Math.max(0,Math.min(b.total,b.s))}[b.x,b.y]=b.point(b.s)}
+    else{b.turn+=(Math.random()-.5)*dt*5;const out=Math.hypot(b.x/.75,b.y/.85);if(out>1){const home=Math.atan2(-b.y,-b.x);b.turn+=Math.sin(home-b.turn)*dt*2.5}b.x+=Math.cos(b.turn)*step;b.y+=Math.sin(b.turn)*step}
+    if(on<.02)continue;
+    if(b.kind===0)for(const q of b.beads)stamp(q[0],q[1],.0011,.86*on);
+    stamp(b.x,b.y,(b.kind===2?.0072:.004)*(1+1.1*b.charge),on);
+  }
+  drones.forEach((b,i)=>{for(const c of [0,1])lamps.set([b.x,b.y,6,b.charge,c,on,0,0,b.kind?1:0],i*18+c*9)})};
+const GREEN=2,impish={on:false,list:[],bits:[],ghosts:[],caught:0,grow:0,wait:0};
+const perch=ok=>{for(let i=0;i<60;i++){const q=pts[(Math.random()*pts.length)|0];if(ok(q))return[q[0],q[1]]}return null};
+const hatch=()=>{const q=perch(q=>Math.hypot(q[0]/.75,q[1]/.85)<1&&Math.hypot(q[0]-me[0],q[1]-me[1])>.3);
+  if(q)impish.list.push({x:q[0],y:q[1],bank:north(...q),turn:Math.random()*6.28,jump:T+4+Math.random()*6,born:T})};
+const flicker=(x,y)=>{for(let n=0;n<7;n++){let a=x,b=y,flat=n%2;for(let i=0;i<5;i++){const l=(.012+Math.random()*.03)*(Math.random()<.5?-1:1),c=a+(flat?l:0),d=b+(flat?0:l);impish.ghosts.push({p:[a,b,c,d],t:T+i*.05,life:1.7});a=c;b=d;flat=!flat}}};
+const tunnel=g=>{const q=perch(q=>north(q[0],q[1])!==g.bank&&Math.hypot(q[0]-g.x,q[1]-g.y)>.25&&Math.hypot(q[0]-g.x,q[1]-g.y)<.95&&Math.hypot(q[0]/.8,q[1]/.9)<1);
+  g.jump=T+5+Math.random()*7;if(!q)return;
+  impish.ghosts.push({p:[g.x,g.y,...q],t:T,life:.7});g.x=q[0];g.y=q[1];g.bank=!g.bank;flicker(...q);if(soundOn&&!all)sound.chime()};
+const burst=(g,mine)=>{for(let i=0;i<46;i++){const a=Math.random()*6.28,v=(.04+Math.random()*.3)/Math.sqrt(zoom);impish.bits.push({x:g.x,y:g.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,t:T,life:.4+Math.random()*.7})}
+  g.gone=true;impish.caught++;impish.wait=T+2.5;if(soundOn)sound.fizz(all?.95:.4);
+  hint(mine?'Caught. You measured it, so it had to be somewhere.':'A charged drone caught one for you.')};
+const grip=matchMedia('(pointer:coarse)').matches?28:15;
+const nearest=(list,reach)=>{let best=null,d=reach;if(!at)return best;for(const o of list){const [x,y]=project([o.x,o.y],zoom,cam),e=Math.hypot(x-at[0],y-at[1]);if(e<d){d=e;best=o}}return best};
+const mischief=dt=>{
+  const w=impish;
+  if(w.on&&T>w.wait&&w.list.length<3+Math.min(5,Math.floor((T-w.grow)/14))){hatch();w.wait=T+.8}
+  const hand=at&&T-lastMove<1.2&&!plug;
+  if(hand){const g=nearest(w.list.filter(g=>T-g.born>.5),grip);if(g)burst(g,true)}
+  for(const g of w.list){
+    if(g.gone)continue;
+    if(botsV>.5&&drones.some(b=>b.charge>.25&&Math.hypot(b.x-g.x,b.y-g.y)<.06)){burst(g,false);continue}
+    const dx=g.x-me[0],dy=g.y-me[1],gap=Math.hypot(dx,dy)*zoom,near1=hand&&gap<.28;
+    g.turn+=(Math.random()-.5)*dt*14;if(near1)g.turn+=Math.sin(Math.atan2(dy,dx)-g.turn)*dt*20;
+    if(Math.hypot(g.x/.8,g.y/.92)>1)g.turn+=Math.sin(Math.atan2(-g.y,-g.x)-g.turn)*dt*6;
+    const v=(near1?.42/Math.sqrt(zoom):.085)*dt,x=g.x+Math.cos(g.turn)*v,y=g.y+Math.sin(g.turn)*v;
+    if(north(x,y)===g.bank){g.x=x;g.y=y}else g.turn+=2.6;
+    if(near1&&gap<.13&&T>(g.nerve||0)){g.nerve=T+2;if(Math.random()<.65)g.jump=T}
+    if(T>g.jump)tunnel(g)}
+  w.list=w.on?w.list.filter(g=>!g.gone):[];
+  w.bits=w.bits.filter(b=>T-b.t<b.life);w.ghosts=w.ghosts.filter(b=>T-b.t<b.life);
+  for(const b of w.bits){b.x+=b.vx*dt;b.y+=b.vy*dt;b.vx*=.95;b.vy*=.95}};
+const gnaw=()=>{for(const g of impish.list){const R=.17,k=Math.min(1,(T-g.born)/1.5),at=v=>((v/SPAN+.5)*N)|0;
+  for(let j=Math.max(0,at(g.y-R));j<=Math.min(N-1,at(g.y+R));j++)for(let i=Math.max(0,at(g.x-R));i<=Math.min(N-1,at(g.x+R));i++){
+    const wx=((i+.5)/N-.5)*SPAN-g.x,wy=((j+.5)/N-.5)*SPAN-g.y,n=j*N+i;coh[n]*=1-k*Math.min(1,1.3*Math.exp(-(wx*wx+wy*wy)/.0065));tex[n]=coh[n]*255}}};
+const drawImps=()=>{
+  const dots=[],lines=[],w=impish;
+  for(const g of w.list){const f=Math.min(1,(T-g.born)*2)*(.55+.45*Math.sin(T*23+g.born*9)*Math.sin(T*7.3)),jx=(Math.random()-.5)*.006/zoom,jy=(Math.random()-.5)*.006/zoom;for(const c of [0,1])dots.push(g.x+jx,g.y+jy,6,0,c,c?1:.75*f+.35,0,0,GREEN)}
+  for(const b of w.bits)dots.push(b.x,b.y,6,0,1,1-(T-b.t)/b.life,1,0,GREEN);
+  for(const b of w.ghosts){if(T<b.t)continue;const f=(1-(T-b.t)/b.life)*(Math.random()<.75?1:.15);lines.push(b.p[0],b.p[1],6,0,1,f,1,0,GREEN,b.p[2],b.p[3],6,0,1,f,1,0,GREEN)}
+  if(!dots.length&&!lines.length)return;
+  use(swarm);
+  for(const [set,solid,shape] of [[dots,0,gl.POINTS],[lines,1,gl.LINES]])if(set.length){gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(set),gl.DYNAMIC_DRAW);gl.uniform1f(U.solid,solid);gl.drawArrays(shape,0,set.length/9)}
+  use(city)};
+let botsOn=false,botsV=0,bond=false,bondV=0,linked=-1,next=-1,nextAt=0,me2=[0,0],sound=null,soundOn=false,before=0,me=[0,0],at=null,touched=false,lastMove=0,rings=[],waveOn=false,waveV=0,all=false,allV=0,T=0,prev=0,down=false,downAt=0,plug=false,front=0,most=0,pinch=null,dragging=null,downXY=[0,0];
 const fingers=new Map();
 const look=e=>{at=[e.clientX,e.clientY];me=toMap(...at);lastMove=T;if(!touched){touched=true;hint('Click to measure the city. Hold to pull the plug. Drag to move, scroll to zoom.')}};
 const press=()=>{if(down)return;down=true;downAt=T;touched=true;lastMove=T};
 const letGo=tap=>{if(!down)return;down=false;lastMove=T;
   if(plug){plug=false;hint(most>.35?'Did you see where it crossed the river?':'Hold longer. See how far the dark can get.')}
-  else if(tap&&all)hint('Everything is already measured. There is nothing left to find out.');
-  else if(tap){rings.push({p:me,r:0});if(linked>=0)rings.push({p:me2,r:0});if(soundOn)sound.chord();hint(share+'% of these lines are buried. You just saw them anyway.')}};
+  else if(tap&&all){
+    rings.push({p:me,r:0});const b=botsOn&&nearest(drones,34);if(b)b.charge=1;
+    hint(b?'Charged. Watch it go.':impish.on?'Everything is measured, except whatever is hiding in the holes.':'Everything is already measured. There is nothing left to find out.')}
+  else if(tap){const b=botsOn&&nearest(drones,34);if(b)b.charge=1;rings.push({p:me,r:0});if(linked>=0)rings.push({p:me2,r:0});if(soundOn)sound.chord();hint(share+'% of these lines are underground. You just saw them anyway.')}};
 cv.addEventListener('pointermove',e=>{
   if(fingers.has(e.pointerId))fingers.set(e.pointerId,[e.clientX,e.clientY]);
   if(fingers.size===2){const [p,q]=[...fingers.values()],d=Math.hypot(p[0]-q[0],p[1]-q[1]);mid=[(p[0]+q[0])/2,(p[1]+q[1])/2];if(pinch){slide(pinch.mid,mid);zoomBy(d/pinch.d,...mid)}pinch={d,mid};return}
@@ -341,13 +427,17 @@ addEventListener('keyup',e=>{if(e.code==='Space'&&e.target.tagName!=='BUTTON')le
 $('in').onclick=()=>zoomBy(1.6);$('out').onclick=()=>zoomBy(1/1.6);$('fit').onclick=showAll;
 $('bond').onclick=()=>{bond=!bond;$('bond').setAttribute('aria-pressed',bond);
   hint(bond?'Most areas have a twin across the river. Look at one and you see both.':START)};
+$('bots').onclick=()=>{botsOn=!botsOn;$('bots').setAttribute('aria-pressed',botsOn);
+  hint(botsOn?'Linemen guard real circuits. Wanderers just drift. Click to charge them up.':START)};
+$('imps').onclick=()=>{const w=impish;w.on=!w.on;w.caught=0;w.grow=T;w.wait=T+.3;$('imps').setAttribute('aria-pressed',w.on);
+  hint(w.on?'Something is loose in the haze. Touch one to catch it.':START)};
 $('snd').onclick=()=>{
   if(!sound){try{sound=makeSound()}catch(e){console.error(e);hint('Sound is not available in this browser.');return}}
   soundOn=!soundOn;sound.power(soundOn);$('snd').setAttribute('aria-pressed',soundOn);
-  hint(soundOn?'Overhead lines buzz. Buried lines are muffled. Move around and listen.':START)};
+  hint(soundOn?'Overhead lines buzz. Underground lines are muffled. Move around and listen.':START)};
 document.addEventListener('visibilitychange',()=>{if(soundOn)sound.power(!document.hidden)});
 $('slit').onclick=()=>{waveOn=!waveOn;$('slit').setAttribute('aria-pressed',waveOn);hint(waveOn?'Waves squeeze through the '+NS+' places where lines cross the river, then meet on the north side.':START)};
-$('all').onclick=()=>{all=!all;$('all').setAttribute('aria-pressed',all);hint(all?'Overhead lines in the middle, buried lines around the edge and downtown.':START)};
+$('all').onclick=()=>{all=!all;$('all').setAttribute('aria-pressed',all);hint(all?'Overhead lines in the middle, underground lines around the edge and downtown.':START)};
 
 const frame=now=>{
   const dt=Math.min(.05,(now-prev)/1000||.016);prev=now;T+=dt;
@@ -372,6 +462,7 @@ const frame=now=>{
   const one=linked>=0?areas[linked]:null,two=one?areas[one.partner]:null;
   if(one){me2=[me[0]+(two.x-one.x)/UNIT,me[1]+(two.y-one.y)/UNIT];gl.uniform2f(U.sqA,one.x/UNIT,one.y/UNIT);gl.uniform2f(U.sqB,two.x/UNIT,two.y/UNIT);gl.uniform2f(U.A,me[0],me[1]);gl.uniform2f(U.B,me2[0],me2[1])}
   bondV+=((one?1:0)-bondV)*Math.min(1,dt*(one?11:7));gl.uniform1f(U.link,bondV);gl.uniform1f(U.seen,allV);
+  botsV+=((botsOn?1:0)-botsV)*Math.min(1,dt*3);fly(dt,rings,botsV);
   const fade=Math.exp(-dt*.7),wide2=.075/Math.pow(zoom,1.3);
   for(let j=0,i=0;j<N;j++)for(let x=0;x<N;x++,i++){
     const wx=((x+.5)/N-.5)*SPAN,wy=((j+.5)/N-.5)*SPAN;
@@ -381,14 +472,18 @@ const frame=now=>{
     for(const r of rings){const e=Math.hypot(wx-r.p[0],wy-r.p[1])-r.r,h=Math.exp(-e*e/.016);if(h>v)v=h}
     coh[i]=v;tex[i]=v*255;
   }
+  mischief(dt);gnaw();
   picture(0,N,tex);
   gl.uniform1f(U.t,still?T*.12:T);gl.uniform1f(U.S,S);gl.uniform1f(U.wave,waveV);gl.uniform1f(U.front,front);gl.uniform1f(U.zoom,zoom);gl.uniform1f(U.px,dpr*Math.max(1,S/520));
   gl.uniform2f(U.res,W,H);gl.uniform2f(U.off,ox,oy);gl.uniform2f(U.cam,cam[0],cam[1]);
   gl.clear(gl.COLOR_BUFFER_BIT);gl.uniform1f(U.solid,0);gl.drawArrays(gl.POINTS,0,count);
   if(zoom>1.15){gl.uniform1f(U.solid,1);gl.drawArrays(gl.LINES,count,wireCount)}
+  if(botsV>.02){use(swarm);gl.bufferData(gl.ARRAY_BUFFER,lamps,gl.DYNAMIC_DRAW);gl.uniform1f(U.solid,0);gl.drawArrays(gl.POINTS,0,drones.length*2);use(city)}
+  drawImps();
   const c=v=>Math.max(0,Math.min(N-1,((v/SPAN+.5)*N)|0)),km=(1-coh[c(me[1])*N+c(me[0])])**2*1.4/Math.pow(zoom,.6);
   $('val').textContent=out>.004?'Gone from '+Math.round(out*100)+'% of the grid':one?'Here and '+Math.round(Math.hypot(one.x-two.x,one.y-two.y)/1000)+' km away':km<.06?'Right here':'Within '+km.toFixed(1)+' km';
-  $('twin').textContent=one?one.buried+'% buried here, '+two.buried+'% buried there':bond?'This spot has no twin.':'';
+  $('score').textContent=impish.on?'Gremlins: '+impish.list.length+' loose, '+impish.caught+' caught':'';
+  $('twin').textContent=one?one.buried+'% underground here, '+two.buried+'% underground there':bond?'This spot has no twin.':'';
   requestAnimationFrame(frame);
 };
 hint(START);requestAnimationFrame(frame);
