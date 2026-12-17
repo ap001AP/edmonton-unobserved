@@ -179,16 +179,42 @@ const makeSound=()=>{
     }};
 };
 
-const reach=(at,drag)=>{
-  const s=at.map(p=>cell(p[0],p[1])),Q=[[...s]],best=new Int32Array(G*G).fill(1e9),N8=[[-1,0,1],[1,0,1],[0,-1,1],[0,1,1],[-1,-1,1.414],[1,-1,1.414],[-1,1,1.414],[1,1,1.414]];for(const i of s)best[i]=0;
-  for(let d=0;d<Q.length;d++){const b=Q[d];if(!b)continue;Q[d]=0;
-    for(const i of b){if(best[i]!==d)continue;const x=i%G,y=(i/G)|0;
-      for(const [h,v,m] of N8){const X=x+h,Y=y+v;if(X<0||Y<0||X>=G||Y>=G)continue;
-        const n=Y*G+X,e=d+Math.round((cost[n]===WATER?900:cost[n])*m+(drag?drag[n]:0));
-        if(e<best[n]){best[n]=e;(Q[e]||(Q[e]=[])).push(n)}}}}
-  return best;
-};
-const scale=SPAN/G/LINE,core=reach([[0,.02]]);
+const planner=({G,SPAN,WATER,LEND,scale,cost,homes,bankOf,gates,slits,xy})=>{
+  const at1=v=>Math.max(0,Math.min(G-1,((v/SPAN+.5)*G)|0)),N8=[[-1,0,1],[1,0,1],[0,-1,1],[0,1,1],[-1,-1,1.414],[1,-1,1.414],[-1,1,1.414],[1,1,1.414]];
+  const reach=(at,drag)=>{
+    const s=at.map(p=>at1(p[1])*G+at1(p[0])),Q=[[...s]],best=new Int32Array(G*G).fill(1e9);for(const i of s)best[i]=0;
+    for(let d=0;d<Q.length;d++){const b=Q[d];if(!b)continue;Q[d]=0;
+      for(const i of b){if(best[i]!==d)continue;const x=i%G,y=(i/G)|0;
+        for(const [h,v,m] of N8){const X=x+h,Y=y+v;if(X<0||Y<0||X>=G||Y>=G)continue;
+          const n=Y*G+X,e=d+Math.round((cost[n]===WATER?900:cost[n])*m+(drag?drag[n]:0));
+          if(e<best[n]){best[n]=e;(Q[e]||(Q[e]=[])).push(n)}}}}
+    return best;
+  };
+  const arrival=(best,bank)=>{let m=1e9;for(let i=0;i<homes.length;i++)if(bankOf[i]!==bank&&best[homes[i]]<m)m=best[homes[i]];return m*scale};
+  const defend=(best,free,bank,both)=>{
+    const drag=new Float32Array(G*G),posts=[],camps=[];let wet=0;
+    if(!both){
+      const g=gates.map((c,i)=>({c,i,at:c.reduce((m,q)=>Math.min(m,best[q]),1e9)*scale,n:0})).filter(o=>o.c.length);
+      wet=Math.round(free*.62);
+      for(let k=0;k<wet;k++){let o=g[0];for(const x of g)if(x.at+x.n*LEND<o.at+o.n*LEND)o=x;o.n++}
+      for(const o of g)if(o.n){for(const q of o.c)drag[q]+=o.n*LEND/scale/2.4;for(let k=0;k<o.n;k++)posts.push({x:slits[o.i][0],y:slits[o.i][1],cells:o.c})}
+    }
+    for(let k=0;k<400&&camps.length<Math.floor((free-wet)/3);k++){
+      const i=(Math.random()*homes.length)|0,x=xy[i*2],y=xy[i*2+1],d=best[homes[i]]*scale;
+      if(d<.28||d>1.35||(!both&&bankOf[i]!==bank)||Math.hypot(x/.85,y/.95)>1||camps.some(c=>Math.hypot(c[0]-x,c[1]-y)<.24))continue;
+      camps.push([x,y]);
+      const R=9,cx=homes[i]%G,cy=homes[i]/G|0;for(let b=-R;b<=R;b++)for(let a=-R;a<=R;a++)if(a*a+b*b<=R*R&&cx+a>=0&&cy+b>=0&&cx+a<G&&cy+b<G)drag[(cy+b)*G+cx+a]+=.62/scale/R;
+      for(let n=0;n<3;n++)posts.push({x,y,cells:[homes[i]]})}
+    return{drag,posts}};
+  const solve=({at,free,bank,both})=>{
+    let best=reach(at),from=0,to=0,posts=[];
+    if(free){const plan=defend(best,free,bank,both);from=arrival(best,bank);best=reach(at,plan.drag);to=arrival(best,bank);
+      posts=plan.posts.map(o=>({x:o.x,y:o.y,falls:o.cells.reduce((m,q)=>Math.max(m,best[q]),0)*scale}))}
+    const spread=Float32Array.from(homes,q=>best[q]*scale).sort(),far=spread[spread.length-1]+.1,map=new Uint8Array(G*G);
+    for(let i=0;i<G*G;i++)map[i]=Math.min(255,best[i]*scale/far*255);
+    return{map,spread,far,from,to,posts,bank,both}};
+  return{reach,solve}};
+const scale=SPAN/G/LINE,core=planner({G,SPAN,WATER,scale,cost}).reach([[0,.02]]);
 
 const wide=[[-4,river[0][1]-1],...river,[4,river[river.length-1][1]+1],[4,5],[-4,5]];
 const north=(x,y)=>{let k=false;for(let i=0,j=wide.length-1;i<wide.length;j=i++){const a=wide[i],b=wide[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])k=!k}return k};
@@ -309,30 +335,20 @@ const bankOf=Uint8Array.from(pts,p=>north(p[0],p[1])?1:0),gates=slits.map(()=>[]
 for(let i=1;i<river.length;i++)along(river[i-1],river[i],.003,(x,y)=>{for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)mid.add(cell(x+a*SPAN/G,y+b*SPAN/G))});
 for(const q of mid)if(cost[q]===LINE){const x=((q%G+.5)/G-.5)*SPAN,y=(((q/G|0)+.5)/G-.5)*SPAN;let b=0,m=9;slits.forEach((p,i)=>{const e=Math.hypot(p[0]-x,p[1]-y);if(e<m){m=e;b=i}});gates[b].push(q)}
 const ORANGE=3,pack={on:false,v:0,list:[],plan:null,from:0,to:0,held:''},LEND=.2;
-const arrival=(best,bank)=>{let m=1e9;for(let i=0;i<homes.length;i++)if(bankOf[i]!==bank&&best[homes[i]]<m)m=best[homes[i]];return m*scale};
-const defend=(at,best)=>{
-  const bank=north(...at[0])?1:0,both=at.some(p=>(north(...p)?1:0)!==bank),drag=new Float32Array(G*G),posts=[],free=pack.list.length;let river1=0;
-  if(!both){
-    const g=gates.map((c,i)=>({c,i,at:c.reduce((m,q)=>Math.min(m,best[q]),1e9)*scale,n:0})).filter(o=>o.c.length);
-    river1=Math.round(free*.62);
-    for(let k=0;k<river1;k++){let o=g[0];for(const x of g)if(x.at+x.n*LEND<o.at+o.n*LEND)o=x;o.n++}
-    for(const o of g)if(o.n){for(const q of o.c)drag[q]+=o.n*LEND/scale/2.4;for(let k=0;k<o.n;k++)posts.push({x:slits[o.i][0],y:slits[o.i][1],cells:o.c})}
-  }
-  const camps=[];
-  for(let k=0;k<400&&camps.length<Math.floor((free-river1)/3);k++){
-    const i=(Math.random()*pts.length)|0,[x,y]=pts[i],d=best[homes[i]]*scale;
-    if(d<.28||d>1.35||(!both&&bankOf[i]!==bank)||Math.hypot(x/.85,y/.95)>1||camps.some(c=>Math.hypot(c[0]-x,c[1]-y)<.24))continue;
-    camps.push([x,y]);
-    const R=9,cx=homes[i]%G,cy=homes[i]/G|0;for(let b=-R;b<=R;b++)for(let a=-R;a<=R;a++)if(a*a+b*b<=R*R&&cx+a>=0&&cy+b>=0&&cx+a<G&&cy+b<G)drag[(cy+b)*G+cx+a]+=.62/scale/R;
-    for(let n=0;n<3;n++)posts.push({x,y,cells:[homes[i]]})}
+const facts={G,SPAN,WATER,LEND,scale,cost,homes,bankOf,gates,slits,xy:Float32Array.from(pts.flatMap(p=>[p[0],p[1]]))};
+let helper=null,here=null,asked=0,ready=null;
+try{helper=new Worker(URL.createObjectURL(new Blob(['const planner='+planner+';let p;onmessage=e=>{const d=e.data;if(d.facts)p=planner(d.facts);else{const a=p.solve(d.ask);postMessage({id:d.id,answer:a},[a.map.buffer,a.spread.buffer])}}'],{type:'text/javascript'})));
+  helper.onmessage=e=>{if(e.data.id===asked)ready=e.data.answer};helper.onerror=()=>{helper=null;if(down&&!ready)foresee(wish)};helper.postMessage({facts})}catch(e){helper=null}
+let wish=null,planned=-1;
+const foresee=at=>{
+  wish=at;const bank=north(...at[0])?1:0,ask={at,free:pack.on?pack.list.length:0,bank,both:at.some(p=>(north(...p)?1:0)!==bank)};
+  ready=null;asked++;
+  if(helper)helper.postMessage({id:asked,ask});else ready=(here||(here=planner(facts))).solve(ask)};
+const unplug=()=>{
+  const a=ready;ready=null;spread=a.spread;far=a.far;dtex.set(a.map);picture(1,G,dtex);gl.uniform1f(U.far,far);
+  pack.plan=a.posts.length?a:null;pack.from=a.from;pack.to=a.to;pack.held='';
   const idle=new Set(pack.list);for(const d of idle)d.post=null;
-  for(const o of posts){let b=null,m=1e9;for(const d of idle){const e=Math.hypot(d.x-o.x,d.y-o.y);if(e<m){m=e;b=d}}if(!b)break;b.post=o;idle.delete(b)}
-  return{drag,posts,bank,both}};
-const unplug=at=>{let best=reach(at);pack.plan=null;pack.from=pack.to=0;pack.held='';
-  if(pack.on&&pack.list.length){const plan=pack.plan=defend(at,best);pack.from=arrival(best,plan.bank);best=reach(at,plan.drag);pack.to=arrival(best,plan.bank);
-    for(const o of plan.posts)o.falls=o.cells.reduce((m,q)=>Math.max(m,best[q]),0)*scale}
-spread=Float32Array.from(homes,q=>best[q]*scale).sort();far=spread[spread.length-1]+.1;
-  for(let i=0;i<G*G;i++)dtex[i]=Math.min(255,best[i]*scale/far*255);picture(1,G,dtex);gl.uniform1f(U.far,far)};
+  for(const o of a.posts){let b=null,m=1e9;for(const d of idle){const e=Math.hypot(d.x-o.x,d.y-o.y);if(e<m){m=e;b=d}}if(!b)break;b.post=o;idle.delete(b)}};
 const lost=f=>{let a=0,b=spread.length;while(a<b){const m=(a+b)>>1;spread[m]<f?a=m+1:b=m}return spread.length?a/spread.length:0};
 
 const N=160,coh=new Float32Array(N*N),tex=new Uint8Array(N*N);
@@ -458,7 +474,8 @@ const haunt=dt=>{
 let botsOn=false,botsV=0,bond=false,bondV=0,linked=-1,next=-1,nextAt=0,me2=[0,0],sound=null,soundOn=false,before=0,me=[0,0],at=null,touched=false,lastMove=0,rings=[],waveOn=false,waveV=0,all=false,allV=0,T=0,prev=0,down=false,downAt=0,plug=false,front=0,most=0,pinch=null,dragging=null,downXY=[0,0];
 const fingers=new Map();
 const look=e=>{at=[e.clientX,e.clientY];me=toMap(...at);lastMove=T;if(!touched){touched=true;hint('Click to measure the city. Hold to pull the plug. Drag to move, scroll to zoom.')}};
-const press=()=>{if(down)return;down=true;downAt=T;touched=true;lastMove=T};
+const plan=()=>{planned=linked;foresee(linked>=0?[[...me],[...me2]]:[[...me]])};
+const press=()=>{if(down)return;down=true;downAt=T;touched=true;lastMove=T;plan()};
 const letGo=tap=>{if(!down)return;down=false;lastMove=T;
   if(plug){plug=false;hint(most>.35?'Did you see where it crossed the river?':'Hold longer. See how far the dark can get.')}
   else if(tap&&all){
@@ -503,7 +520,8 @@ $('all').onclick=()=>{all=!all;$('all').setAttribute('aria-pressed',all);hint(al
 const frame=now=>{
   const dt=Math.min(.05,(now-prev)/1000||.016);prev=now;T+=dt;
   const ease=1-Math.exp(-dt*9);zoom+=(aim-zoom)*ease;for(const i of [0,1])cam[i]+=(camTo[i]-cam[i])*ease;
-  if(down&&!plug&&T-downAt>.28){if(front<=0){unplug(linked>=0?[me,me2]:[me]);most=0;pack.t0=pack.t1=0}plug=true;if(soundOn)sound.clunk();hint(pack.plan&&!pack.plan.both?'The demons are trying to save the other side. Keep holding.':linked>=0?'Pull one plug and its twin goes dark too. Let go to bring them back.':'Let go to bring it back.')}
+  if(down&&!plug&&linked!==planned)plan();
+  if(down&&!plug&&T-downAt>.28&&(front>0||ready)){if(front<=0){unplug();most=0;pack.t0=pack.t1=0}plug=true;if(soundOn)sound.clunk();hint(pack.plan&&!pack.plan.both?'The demons are trying to save the other side. Keep holding.':linked>=0?'Pull one plug and its twin goes dark too. Let go to bring them back.':'Let go to bring it back.')}
   if(plug){front=Math.min(far,front+dt*far*(.05+Math.min(.11,(T-downAt)*.022))*(pack.on&&pack.t0&&!pack.t1?.42:1));lastMove=T}
   else front=Math.max(0,front-dt*(far*.28+front*.55));
   const out=front>0?lost(front-.03):0;most=Math.max(most,out);
