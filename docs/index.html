@@ -4,11 +4,13 @@
   Project: Edmonton, Unobserved
   Purpose: Draw Edmonton's real power circuits as a quantum haze that sharpens
            into lines wherever the viewer looks.
-  Input:   docs/data/circuits.json, docs/data/meta.json
+  Input:   docs/data/circuits.json, docs/data/meta.json, docs/data/pairs.json
   Run:     From the project root in R, servr::httd("docs")
   Real:    Line positions, overhead or underground, voltage, km totals, and the
-           places where lines cross the traced river.
-  Imagined: The haze, the moving pulses, the waves, the sound, and how the blackout
+           places where lines cross the traced river, and which areas are twins
+           (the closest match across the river by km, share buried, voltage, and
+           street grid).
+  Imagined: The haze, the moving pulses, the thread between twins, the waves, the sound, and how the blackout
             spreads. The sound is shaped by the real km of line near the cursor.
 -->
 <html lang="en">
@@ -16,7 +18,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Edmonton, Unobserved</title>
-<meta name="claude:search" content="An interactive WebGL map of Edmonton's real power circuits shown as a quantum cloud. Moving the pointer collapses violet haze into glowing overhead and underground lines. Clicking sends a measurement ripple, holding spreads a blackout along the lines and over the river crossings, scrolling zooms, and an optional electrical hum follows the lines. Dark, full-screen particle visualization.">
+<meta name="claude:search" content="An interactive WebGL map of Edmonton's real power circuits shown as a quantum cloud. Moving the pointer collapses violet haze into glowing overhead and underground lines. Clicking sends a measurement ripple, holding spreads a blackout along the lines and over the river crossings, scrolling zooms, an optional hum follows the lines, and Entangle links each area to its most similar twin across the river. Dark, full-screen particle visualization.">
 <style>
 :root{color-scheme:dark;--bg:#060911;--ink:#f1f5f9;--soft:#a9b6ca;--cyan:#00f5d4;--pink:#ff6ec7;--amber:#fee440}
 *{box-sizing:border-box;min-width:0}
@@ -39,10 +41,11 @@ button{pointer-events:auto;min-width:44px;min-height:44px;padding:0 18px;border-
 .z{padding:0;font-size:22px;line-height:1}
 button[aria-pressed=true]{background:var(--cyan);border-color:var(--cyan);color:#04120f}
 canvas.drag{cursor:grabbing}
+[hidden]{display:none!important}
 button:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
 small{font-size:13px;line-height:1.35;color:var(--soft);margin-left:auto;max-width:440px;text-align:right;padding:6px 10px;border-radius:10px;background:rgba(6,9,17,.78)}
-@media(max-width:900px){small{margin:0;width:100%;max-width:none;text-align:left}#read{bottom:132px}}
-@media(max-width:600px){header,#read,footer{left:16px;right:16px}header{top:16px}#key{right:auto;left:16px;top:112px;text-align:left;display:flex;gap:20px;font-size:13px}#key b{font-size:17px}#key div+div{margin:0}footer{bottom:12px;gap:8px}button{padding:0 13px}.z,#fit{display:none}small{padding:0;background:none}#read{bottom:132px}}
+@media(max-width:1240px){small{margin:0;width:100%;max-width:none;text-align:left}#read{bottom:132px}}
+@media(max-width:600px){header,#read,footer{left:16px;right:16px}header{top:16px}#key{right:auto;left:16px;top:130px;text-align:left;display:flex;gap:20px;font-size:13px}#key b{font-size:17px}#key div+div{margin:0}footer{bottom:12px;gap:8px}button{padding:0 13px}.z,#fit{display:none}small{padding:0;background:none}#read{bottom:186px}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600&display=swap" rel="stylesheet">
 </head>
@@ -56,10 +59,11 @@ small{font-size:13px;line-height:1.35;color:var(--soft);margin-left:auto;max-wid
   <div id="over"><b></b>overhead</div>
   <div id="under"><b></b>underground</div>
 </div>
-<div id="read" hidden><span>Where is the power?</span><b id="val"></b></div>
+<div id="read" hidden><span>Where is the power?</span><b id="val"></b><span id="twin"></span></div>
 <footer>
   <button id="slit" aria-pressed="false">River slits</button>
   <button id="all" aria-pressed="false">Observe everything</button>
+  <button id="bond" aria-pressed="false">Entangle</button>
   <button id="snd" aria-pressed="false">Sound</button>
   <button id="in" class="z" aria-label="Zoom in">+</button>
   <button id="out" class="z" aria-label="Zoom out">−</button>
@@ -74,7 +78,7 @@ const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const UNIT=14500,SPAN=3.2,START='The grid is everywhere at once until you look at it.';
 let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
 
-const start=(records,meta)=>{
+const start=(records,meta,twins)=>{
 const classes=meta.classes,river=meta.river.map(p=>[p[0]/UNIT,p[1]/UNIT]),slits=meta.crossings.map(p=>[p[0]/UNIT,p[1]/UNIT]);
 const km=s=>classes.filter(c=>c.service===s).reduce((a,c)=>a+c.km,0),over=km('overhead'),under=km('underground'),share=Math.round(100*under/(over+under));
 const fmt=n=>Math.round(n).toLocaleString('en-CA')+' km';
@@ -169,7 +173,7 @@ const makeSound=()=>{
 };
 
 const reach=at=>{
-  const s=cell(at[0],at[1]),Q=[[s]],best=new Int32Array(G*G).fill(1e9),N8=[[-1,0,1],[1,0,1],[0,-1,1],[0,1,1],[-1,-1,1.414],[1,-1,1.414],[-1,1,1.414],[1,1,1.414]];best[s]=0;
+  const s=at.map(p=>cell(p[0],p[1])),Q=[[...s]],best=new Int32Array(G*G).fill(1e9),N8=[[-1,0,1],[1,0,1],[0,-1,1],[0,1,1],[-1,-1,1.414],[1,-1,1.414],[-1,1,1.414],[1,1,1.414]];for(const i of s)best[i]=0;
   for(let d=0;d<Q.length;d++){const b=Q[d];if(!b)continue;Q[d]=0;
     for(const i of b){if(best[i]!==d)continue;const x=i%G,y=(i/G)|0;
       for(const [h,v,m] of N8){const X=x+h,Y=y+v;if(X<0||Y<0||X>=G||Y>=G)continue;
@@ -177,22 +181,26 @@ const reach=at=>{
         if(e<best[n]){best[n]=e;(Q[e]||(Q[e]=[])).push(n)}}}}
   return best;
 };
-const scale=SPAN/G/LINE,core=reach([0,.02]);
+const scale=SPAN/G/LINE,core=reach([[0,.02]]);
 
 const wide=[[-4,river[0][1]-1],...river,[4,river[river.length-1][1]+1],[4,5],[-4,5]];
 const north=(x,y)=>{let k=false;for(let i=0,j=wide.length-1;i<wide.length;j=i++){const a=wide[i],b=wide[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])k=!k}return k};
 const D=[],put=(x,y,k,s,u)=>D.push(x,y,k,s,rnd(),rnd(),rnd(),north(x,y)?1:0,u);
 pts.forEach((p,i)=>put(p[0],p[1],classes[p[2]].voltage_kv>20?1:0,core[homes[i]]*scale+.12*Math.sin(p[0]*7)*Math.cos(p[1]*6),classes[p[2]].service==='underground'?1:0));
 for(let i=1;i<river.length;i++){const a=river[i-1],b=river[i],n=Math.hypot(b[0]-a[0],b[1]-a[1])/.00035;for(let j=0;j<n;j++){const t=rnd();put(a[0]+(b[0]-a[0])*t+(rnd()+rnd()-1)*.016,a[1]+(b[1]-a[1])*t+(rnd()+rnd()-1)*.016,2,rnd(),0)}}
+for(let i=0;i<2600;i++)put(0,0,5,i/2599,0);
 const lattice=small?.02:.0125;
 for(let x=-1.5;x<=1.5;x+=lattice)for(let y=-1.5;y<=1.5;y+=lattice)put(x,y,3,0,0);
+const side=twins?twins.size_m:1500,areas=twins?twins.areas:[],where=new Map(areas.map((a,i)=>[Math.floor(a.x/side)+','+Math.floor(a.y/side),i]));
+const twinOf=p=>{const i=where.get(Math.floor(p[0]*UNIT/side)+','+Math.floor(p[1]*UNIT/side));return i!==undefined&&areas[i].partner>=0?i:-1};
+$('bond').hidden=!areas.length;
 const count=D.length/9,NS=slits.length,wireCount=wires.length/5*2,all9=new Float32Array(D.length+wireCount*9);
 all9.set(D);
 for(let i=0,o=D.length;i<wires.length;i+=5)for(const e of [0,2]){all9[o]=wires[i+e];all9[o+1]=wires[i+e+1];all9[o+2]=4;all9[o+3]=core[cell(wires[i+e],wires[i+e+1])]*scale;all9[o+8]=classes[wires[i+4]].service==='underground'?1:0;o+=9}
 
 const VS=`precision highp float;
 attribute vec4 a,b;attribute float u;
-uniform float t,S,wave,px,front,far,zoom,dens;uniform vec2 res,off,cam;uniform vec2 sl[${NS}];uniform sampler2D obs,dist;
+uniform float t,S,wave,px,front,far,zoom,dens;uniform float link,half1,seen;uniform vec2 res,off,cam,A,B,sqA,sqB;uniform vec2 sl[${NS}];uniform sampler2D obs,dist;
 varying vec4 col;
 float ring(vec2 p,vec2 q){float r=length(p-q);return cos(52.*r-t*5.)/sqrt(1.+r*9.);}
 void main(){
@@ -203,12 +211,22 @@ void main(){
   float dark=on*(1.-smoothstep(front-.05,front,dk));
   float edge2=on*exp(-pow((dk-front)/.03,2.));
   c=max(c,on*(1.-smoothstep(front,front+.35,dk)));
+  vec2 ia=abs(h-sqA),ib=abs(h-sqB);
+  float twin=k>4.5||(k>1.5&&k<3.5)?0.:link*max(step(max(ia.x,ia.y),half1),step(max(ib.x,ib.y),half1));
+  c=max(c,twin);
   float ang=6.283*b.x+t*(.25+.5*b.y)*(b.z>.5?1.:-1.);
   float f=k<1.5?(1.-c)*(1.-c):0.;
   float m=(.03+.14*b.y*b.y)/pow(zoom,.6);
   vec2 p=h+f*m*vec2(cos(ang),sin(ang*1.3+b.z*6.));
   float z=f*(.04+.14*b.z)/pow(zoom,.6)*(1.+.5*sin(t*.8+b.x*20.));
   z+=k>2.5&&k<3.5?.018*sin(h.x*9.+t*1.1)*cos(h.y*8.-t*.8):0.;
+  if(k>4.5){
+    float s1=a.w,len=length(B-A);
+    vec2 across=vec2(A.y-B.y,B.x-A.x)*(B.y>A.y?1.:-1.);
+    float strand=floor(b.x*3.)-1.,bow=sin(3.1416*s1);
+    p=mix(A,B,s1)+across*bow*.16+.016*bow*vec2(sin(s1*19.+t*1.3+strand*2.1),cos(s1*17.-t*1.1+strand*2.1))+.005*(b.yz-.5);
+    z=bow*(.08+.2*len);
+  }
   float w=0.;
   if(wave>.004){
     if(b.w>.5){for(int i=0;i<${NS};i++)w+=ring(h,sl[i]);w*=${(1.5/Math.sqrt(NS)).toFixed(3)};}
@@ -216,7 +234,7 @@ void main(){
     w*=wave;
   }
   if(k<1.5)w*=.35+.65*c;
-  if(k>1.5&&k<2.5)w=0.;
+  if((k>1.5&&k<2.5)||k>4.5)w=0.;
   z+=w*.04;
   vec2 e=(p-cam)*zoom;z*=zoom;
   float yc=e.y*.66+z*.75,zc=e.y*.75-z*.66,q=2.9/max(.35,2.9+zc);
@@ -232,10 +250,12 @@ void main(){
     sz=mix(3.+3.6*b.y*b.y,k>.5?1.9:1.45,smoothstep(0.,.8,c))*zs;
     float pp=pulse*c*c;v=mix(v,amber,pp);al+=pp*.9;sz+=pp*(k>.5?2.4:1.5)*zs;
     al+=max(w,0.)*.2;
+    al*=mix(1.,.38,link*seen*(1.-twin));al*=1.+twin*.9;sz*=1.+twin*.35;v=mix(v,vec3(1.),twin*.35);
     al*=1.-dark*.93;sz*=1.-dark*.3;v=mix(v,vec3(.75,.2,.35),dark);
     v=mix(v,vec3(1.,.8,.45),edge2);al+=edge2*.75;sz+=edge2*1.7*zs;
   }else if(k<2.5){v=vec3(.14,.40,.85);al=.26+.1*sin(t+b.x*30.);sz=2.2*zs;}
-  else if(k>3.5){v=mix(line,vec3(1.,.8,.45),edge2);al=(c*c+edge2*.5)*(1.-dark*.9)*smoothstep(1.15,2.2,zoom);sz=1.;}
+  else if(k>4.5){v=mix(vec3(.62,.5,1.),vec3(1.),b.y*.7);al=link*(.4+.12*sin(t*5.));sz=(1.9+1.5*b.z)*mix(1.,zs,.5);}
+  else if(k>3.5){v=mix(line,vec3(1.,.8,.45),edge2);al=(c*c*(1.+twin*.6)*mix(1.,.4,link*seen*(1.-twin))+edge2*.5)*(1.-dark*.9)*smoothstep(1.15,2.2,zoom);sz=1.;}
   else{v=mix(violet*.8,vec3(.35,.85,1.),clamp(w,0.,1.));al=(.10+max(w,0.)*.62)*smoothstep(1.55,1.,length(h));sz=(1.4+max(w,0.)*2.2)*zs;al*=1.-dark*.85;}
   col=vec4(v,al);gl_PointSize=min(sz*px*q,40.);
 }`;
@@ -247,8 +267,8 @@ for(const [ty,src] of [[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,FS]]){const s=g
 gl.linkProgram(pr);gl.useProgram(pr);
 gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,all9,gl.STATIC_DRAW);
 [['a',4,0],['b',4,16],['u',1,32]].forEach(([n,c,o])=>{const l=gl.getAttribLocation(pr,n);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,c,gl.FLOAT,false,36,o)});
-const U={};for(const n of ['t','S','wave','px','front','far','zoom','dens','res','off','cam','obs','dist','sl','solid'])U[n]=gl.getUniformLocation(pr,n);
-gl.uniform2fv(U.sl,slits.flat());gl.uniform1f(U.dens,small?.75:1);gl.uniform1f(U.far,5);
+const U={};for(const n of ['t','S','wave','px','front','far','zoom','dens','res','off','cam','obs','dist','sl','solid','link','half1','seen','A','B','sqA','sqB'])U[n]=gl.getUniformLocation(pr,n);
+gl.uniform2fv(U.sl,slits.flat());gl.uniform1f(U.dens,small?.75:1);gl.uniform1f(U.far,5);gl.uniform1f(U.half1,side/2/UNIT);
 gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.clearColor(.024,.035,.067,1);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
 const picture=(unit,n,data)=>{gl.activeTexture(gl.TEXTURE0+unit);gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,n,n,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,data)};
 for(const unit of [0,1]){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
@@ -267,7 +287,7 @@ const edge=pts.filter((p,i)=>i%40===0||Math.abs(p[1])>1.3||Math.abs(p[0])>.95);
 const limit=c=>[Math.max(-1.05,Math.min(1.05,c[0])),Math.max(-1.5,Math.min(1.5,c[1]))];
 const project=(p,z,c)=>{const x=(p[0]-c[0])*z,y=(p[1]-c[1])*z,q=2.9/Math.max(.35,2.9+y*.75);return[W/2+ox+x*1.05*S*q,H/2-oy-y*.66*S*q]};
 const findFit=()=>{
-  const low=H-(W>900?84:190),high=W>600?18:170;
+  const low=H-(W>1240?84:W>600?130:245),high=W>600?18:170;
   for(let z=1.2;z>.25;z-=.02){
     let c=[0,0],box;
     for(let i=0;i<12;i++){
@@ -292,14 +312,14 @@ const slide=(from,to)=>{
   const a=flat(...from),b=flat(...to);fitted=false;
   camTo=limit(camTo.map((v,i)=>v+(a[i]-b[i])/aim));cam=[...camTo];zoom=aim};
 
-let sound=null,soundOn=false,before=0,me=[0,0],at=null,touched=false,lastMove=0,rings=[],waveOn=false,waveV=0,all=false,allV=0,T=0,prev=0,down=false,downAt=0,plug=false,front=0,most=0,pinch=null,dragging=null,downXY=[0,0];
+let bond=false,bondV=0,linked=-1,next=-1,nextAt=0,me2=[0,0],sound=null,soundOn=false,before=0,me=[0,0],at=null,touched=false,lastMove=0,rings=[],waveOn=false,waveV=0,all=false,allV=0,T=0,prev=0,down=false,downAt=0,plug=false,front=0,most=0,pinch=null,dragging=null,downXY=[0,0];
 const fingers=new Map();
 const look=e=>{at=[e.clientX,e.clientY];me=toMap(...at);lastMove=T;if(!touched){touched=true;hint('Click to measure the city. Hold to pull the plug. Drag to move, scroll to zoom.')}};
 const press=()=>{if(down)return;down=true;downAt=T;touched=true;lastMove=T};
 const letGo=tap=>{if(!down)return;down=false;lastMove=T;
   if(plug){plug=false;hint(most>.35?'Did you see where it crossed the river?':'Hold longer. See how far the dark can get.')}
   else if(tap&&all)hint('Everything is already measured. There is nothing left to find out.');
-  else if(tap){rings.push({p:me,r:0});if(soundOn)sound.chord();hint(share+'% of these lines are buried. You just saw them anyway.')}};
+  else if(tap){rings.push({p:me,r:0});if(linked>=0)rings.push({p:me2,r:0});if(soundOn)sound.chord();hint(share+'% of these lines are buried. You just saw them anyway.')}};
 cv.addEventListener('pointermove',e=>{
   if(fingers.has(e.pointerId))fingers.set(e.pointerId,[e.clientX,e.clientY]);
   if(fingers.size===2){const [p,q]=[...fingers.values()],d=Math.hypot(p[0]-q[0],p[1]-q[1]);mid=[(p[0]+q[0])/2,(p[1]+q[1])/2];if(pinch){slide(pinch.mid,mid);zoomBy(d/pinch.d,...mid)}pinch={d,mid};return}
@@ -319,6 +339,8 @@ addEventListener('keydown',e=>{
   if(e.target.tagName==='BUTTON')return;if(e.code==='Space'){e.preventDefault();press()}if(e.key==='+'||e.key==='=')zoomBy(1.4);if(e.key==='-')zoomBy(1/1.4)});
 addEventListener('keyup',e=>{if(e.code==='Space'&&e.target.tagName!=='BUTTON')letGo(true)});
 $('in').onclick=()=>zoomBy(1.6);$('out').onclick=()=>zoomBy(1/1.6);$('fit').onclick=showAll;
+$('bond').onclick=()=>{bond=!bond;$('bond').setAttribute('aria-pressed',bond);
+  hint(bond?'Most areas have a twin across the river. Look at one and you see both.':START)};
 $('snd').onclick=()=>{
   if(!sound){try{sound=makeSound()}catch(e){console.error(e);hint('Sound is not available in this browser.');return}}
   soundOn=!soundOn;sound.power(soundOn);$('snd').setAttribute('aria-pressed',soundOn);
@@ -330,7 +352,7 @@ $('all').onclick=()=>{all=!all;$('all').setAttribute('aria-pressed',all);hint(al
 const frame=now=>{
   const dt=Math.min(.05,(now-prev)/1000||.016);prev=now;T+=dt;
   const ease=1-Math.exp(-dt*9);zoom+=(aim-zoom)*ease;for(const i of [0,1])cam[i]+=(camTo[i]-cam[i])*ease;
-  if(down&&!plug&&T-downAt>.28){if(front<=0){unplug(me);most=0}plug=true;if(soundOn)sound.clunk();hint('Let go to bring it back.')}
+  if(down&&!plug&&T-downAt>.28){if(front<=0){unplug(linked>=0?[me,me2]:[me]);most=0}plug=true;if(soundOn)sound.clunk();hint(linked>=0?'Pull one plug and its twin goes dark too. Let go to bring them back.':'Let go to bring it back.')}
   if(plug){front=Math.min(far,front+dt*far*(.05+Math.min(.11,(T-downAt)*.022)));lastMove=T}
   else front=Math.max(0,front-dt*(far*.28+front*.55));
   const out=front>0?lost(front-.03):0;most=Math.max(most,out);
@@ -343,11 +365,19 @@ const frame=now=>{
   before=out;
   waveV+=((waveOn?1:0)-waveV)*dt*2;allV+=((all?1:0)-allV)*dt*2.2;
   rings=rings.filter(r=>(r.r+=dt*.95)<3);
+  if(!plug){
+    const found=bond?twinOf(me):-1;if(found!==next){next=found;nextAt=T}
+    if(next!==linked&&T-nextAt>.09){linked=next;if(linked>=0)bondV=0}
+  }
+  const one=linked>=0?areas[linked]:null,two=one?areas[one.partner]:null;
+  if(one){me2=[me[0]+(two.x-one.x)/UNIT,me[1]+(two.y-one.y)/UNIT];gl.uniform2f(U.sqA,one.x/UNIT,one.y/UNIT);gl.uniform2f(U.sqB,two.x/UNIT,two.y/UNIT);gl.uniform2f(U.A,me[0],me[1]);gl.uniform2f(U.B,me2[0],me2[1])}
+  bondV+=((one?1:0)-bondV)*Math.min(1,dt*(one?11:7));gl.uniform1f(U.link,bondV);gl.uniform1f(U.seen,allV);
   const fade=Math.exp(-dt*.7),wide2=.075/Math.pow(zoom,1.3);
   for(let j=0,i=0;j<N;j++)for(let x=0;x<N;x++,i++){
     const wx=((x+.5)/N-.5)*SPAN,wy=((j+.5)/N-.5)*SPAN;
     let v=Math.max(coh[i]*fade,allV);
     const g=Math.min(1,1.25*Math.exp(-((wx-me[0])**2+(wy-me[1])**2)/wide2));if(g>v)v+=(g-v)*Math.min(1,dt*9);
+    if(one){const g2=Math.min(1,1.25*Math.exp(-((wx-me2[0])**2+(wy-me2[1])**2)/wide2));if(g2>v)v+=(g2-v)*Math.min(1,dt*9)}
     for(const r of rings){const e=Math.hypot(wx-r.p[0],wy-r.p[1])-r.r,h=Math.exp(-e*e/.016);if(h>v)v=h}
     coh[i]=v;tex[i]=v*255;
   }
@@ -357,15 +387,16 @@ const frame=now=>{
   gl.clear(gl.COLOR_BUFFER_BIT);gl.uniform1f(U.solid,0);gl.drawArrays(gl.POINTS,0,count);
   if(zoom>1.15){gl.uniform1f(U.solid,1);gl.drawArrays(gl.LINES,count,wireCount)}
   const c=v=>Math.max(0,Math.min(N-1,((v/SPAN+.5)*N)|0)),km=(1-coh[c(me[1])*N+c(me[0])])**2*1.4/Math.pow(zoom,.6);
-  $('val').textContent=out>.004?'Gone from '+Math.round(out*100)+'% of the grid':km<.06?'Right here':'Within '+km.toFixed(1)+' km';
+  $('val').textContent=out>.004?'Gone from '+Math.round(out*100)+'% of the grid':one?'Here and '+Math.round(Math.hypot(one.x-two.x,one.y-two.y)/1000)+' km away':km<.06?'Right here':'Within '+km.toFixed(1)+' km';
+  $('twin').textContent=one?one.buried+'% buried here, '+two.buried+'% buried there':bond?'This spot has no twin.':'';
   requestAnimationFrame(frame);
 };
 hint(START);requestAnimationFrame(frame);
 };
 
 if(!gl)hint('This page needs WebGL, which is turned off in this browser.');
-else Promise.all(['circuits','meta'].map(n=>fetch('data/'+n+'.json').then(r=>{if(!r.ok)throw r.status;return r.json()})))
-  .then(([records,meta])=>start(records,meta))
+else Promise.all(['circuits','meta','pairs'].map(n=>fetch('data/'+n+'.json').then(r=>{if(!r.ok){if(n==='pairs')return null;throw r.status}return r.json()})))
+  .then(all=>start(...all))
   .catch(e=>{console.error(e);hint('The power line data did not load. If you opened this file directly, run servr::httd("docs") in R instead.')});
 }
 </script>
