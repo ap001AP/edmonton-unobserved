@@ -1,6 +1,6 @@
 # ------------------------------------------------------------------------------
 # File:    R/01_get_circuits.R
-# Project: Edmonton, Unobserved
+# Project: Unobserved Edmonton
 # Purpose: Download EPCOR's Circuit Layer from Edmonton's open data portal in
 #          small pages, report its structure, and save a quick preview map.
 # Source:  https://data.edmonton.ca/dataset/Map-View-Circuit-Layer/xqd4-39pi

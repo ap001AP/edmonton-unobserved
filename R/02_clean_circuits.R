@@ -1,6 +1,6 @@
 # ------------------------------------------------------------------------------
 # File:    R/02_clean_circuits.R
-# Project: Edmonton, Unobserved
+# Project: Unobserved Edmonton
 # Purpose: Clean the raw circuit lines: tidy the fields, remove duplicates, join
 #          connected pieces, and simplify the shapes to within 5 metres.
 # Input:   data/raw/circuits.geojson

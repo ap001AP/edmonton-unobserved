@@ -1,6 +1,6 @@
 # ------------------------------------------------------------------------------
 # File:    tests/testthat/test-entangle.R
-# Project: Edmonton, Unobserved
+# Project: Unobserved Edmonton
 # Purpose: Test how squares are described and paired on small made-up examples,
 #          then check the real pairs. The real-data checks are skipped if the
 #          files do not exist yet.

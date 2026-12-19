@@ -1,6 +1,6 @@
 # ------------------------------------------------------------------------------
 # File:    R/04_entangle_areas.R
-# Project: Edmonton, Unobserved
+# Project: Unobserved Edmonton
 # Purpose: Split the city into 1.5 km squares, describe each one by its power
 #          lines, and pair it with its closest match across the river.
 # Method:  Four traits per square: km of line, share buried, share above 20 kV,

@@ -1,6 +1,6 @@
 # ------------------------------------------------------------------------------
 # File:    R/05_build_alert_night.R
-# Project: Edmonton, Unobserved
+# Project: Unobserved Edmonton
 # Purpose: Build the data for the night of January 13, 2024, when Alberta came
 #          close to rotating outages, and measure how Edmonton responded.
 # Input:   data/raw/  AESO "Planning Area Load - Hourly - 2024" (zip or csv)

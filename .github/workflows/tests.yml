@@ -1,6 +1,6 @@
 # ------------------------------------------------------------------------------
 # File:    .github/workflows/tests.yml
-# Project: Edmonton, Unobserved
+# Project: Unobserved Edmonton
 # Purpose: Run the R tests on every push and pull request. Raw and cleaned data
 #          are not in the repo, so tests that need them are skipped here; tests
 #          of the functions and of the published files in docs/data still run.

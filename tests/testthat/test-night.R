@@ -1,6 +1,6 @@
 # ------------------------------------------------------------------------------
 # File:    tests/testthat/test-night.R
-# Project: Edmonton, Unobserved
+# Project: Unobserved Edmonton
 # Purpose: Test the evening comparison on small made-up data, then check the real
 #          load, temperature, and exported file. The real-data checks are skipped
 #          if the files do not exist yet.

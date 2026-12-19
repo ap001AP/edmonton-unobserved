@@ -1,6 +1,6 @@
 # ------------------------------------------------------------------------------
 # File:    tests/testthat/test-circuits.R
-# Project: Edmonton, Unobserved
+# Project: Unobserved Edmonton
 # Purpose: Test the cleaning functions on small made-up lines, then check the
 #          real cleaned circuits. The real-data checks are skipped if the
 #          cleaned file does not exist yet.

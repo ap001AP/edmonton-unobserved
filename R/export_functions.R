@@ -1,6 +1,6 @@
 # ------------------------------------------------------------------------------
 # File:    R/export_functions.R
-# Project: Edmonton, Unobserved
+# Project: Unobserved Edmonton
 # Purpose: Functions that turn the cleaned circuits into small files the page can
 #          read, and find where real lines cross the river. Nothing runs when
 #          this file is sourced, so the export script and the tests can share it.

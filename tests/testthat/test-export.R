@@ -1,6 +1,6 @@
 # ------------------------------------------------------------------------------
 # File:    tests/testthat/test-export.R
-# Project: Edmonton, Unobserved
+# Project: Unobserved Edmonton
 # Purpose: Test the page export on small made-up lines, then check that the real
 #          exported files match the cleaned circuits. The real-data checks are
 #          skipped if the files do not exist yet.

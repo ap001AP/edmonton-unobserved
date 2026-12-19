@@ -1,4 +1,4 @@
-# Edmonton, Unobserved
+# Unobserved Edmonton
 
 **Every light in Edmonton, until you look.**
 

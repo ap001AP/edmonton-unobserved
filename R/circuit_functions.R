@@ -1,6 +1,6 @@
 # ------------------------------------------------------------------------------
 # File:    R/circuit_functions.R
-# Project: Edmonton, Unobserved
+# Project: Unobserved Edmonton
 # Purpose: Functions that clean EPCOR's circuit lines. Nothing runs when this
 #          file is sourced, so the cleaning script and the tests can share it.
 # Used by: R/02_clean_circuits.R, tests/testthat/test-circuits.R

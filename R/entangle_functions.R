@@ -1,6 +1,6 @@
 # ------------------------------------------------------------------------------
 # File:    R/entangle_functions.R
-# Project: Edmonton, Unobserved
+# Project: Unobserved Edmonton
 # Purpose: Functions that describe each square of the city by its power lines and
 #          pair it with the most similar square across the river. Nothing runs
 #          when this file is sourced, so the script and the tests can share it.

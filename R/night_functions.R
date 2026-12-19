@@ -1,6 +1,6 @@
 # ------------------------------------------------------------------------------
 # File:    R/night_functions.R
-# Project: Edmonton, Unobserved
+# Project: Unobserved Edmonton
 # Purpose: Functions that read Edmonton's hourly load and temperature and compare
 #          the evening of the January 13, 2024 alert with other evenings. Nothing
 #          runs when this file is sourced, so the script and tests can share it.

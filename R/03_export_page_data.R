@@ -1,6 +1,6 @@
 # ------------------------------------------------------------------------------
 # File:    R/03_export_page_data.R
-# Project: Edmonton, Unobserved
+# Project: Unobserved Edmonton
 # Purpose: Export the cleaned circuits, the river, and the river crossings as
 #          small JSON files for the page.
 # Input:   data/clean/circuits.gpkg, data/reference/river.csv
