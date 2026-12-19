@@ -2,7 +2,7 @@
 
 **Every light in Edmonton, until you look.**
 
-[![tests](https://github.com/ap001AP/edmonton-unobserved/actions/workflows/tests.yml/badge.svg)](https://github.com/ap001AP/edmonton-unobserved/actions/workflows/tests.yml)
+[![tests](https://github.com/ap001AP/edmonton-unobserved/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/ap001AP/edmonton-unobserved/actions/workflows/tests.yml)
 
 **[Open the live map](https://ap001ap.github.io/edmonton-unobserved/)**
 
