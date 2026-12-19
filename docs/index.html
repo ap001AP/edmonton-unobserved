@@ -31,7 +31,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Space Grotesk
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 header,#read,#key,footer{position:fixed;pointer-events:none;text-shadow:0 0 12px #060911,0 0 4px #060911}
 header{left:24px;top:20px;max-width:min(400px,calc(100% - 48px))}
-h1{font-size:clamp(28px,4.4vw,46px);line-height:1.05;margin:0 0 8px;font-weight:600;letter-spacing:-.02em}
+h1{font-size:clamp(26px,3.4vw,40px);max-width:13em;line-height:1.05;margin:0 0 8px;font-weight:600;letter-spacing:-.02em}
 p{margin:0;color:var(--soft)}
 #key{right:24px;top:24px;text-align:right;font-size:15px;line-height:1.35;color:var(--soft)}
 #key b{display:block;font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
@@ -42,11 +42,11 @@ p{margin:0;color:var(--soft)}
 #twin,#score,#held{display:block}
 #read span{color:var(--soft);font-size:15px}
 footer{left:24px;right:24px;bottom:20px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-button{pointer-events:auto;min-width:44px;min-height:44px;padding:0 18px;border-radius:22px;border:1px solid #2b3d60;background:#0d1526;color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
+button{pointer-events:auto;min-width:44px;min-height:44px;padding:0 18px;border-radius:22px;border:1px solid #2b3d60;background:rgba(13,21,38,.42);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
 .z{padding:0;font-size:22px;line-height:1}
 button[aria-pressed=true]{background:var(--cyan);border-color:var(--cyan);color:#04120f}
 canvas.drag{cursor:grabbing}
-#night{position:fixed;right:24px;top:158px;width:330px;padding:16px 18px 14px;border-radius:18px;background:rgba(9,14,26,.9);border:1px solid #2b3d60}
+#night{position:fixed;right:24px;top:158px;width:330px;padding:16px 18px 14px;border-radius:18px;background:rgba(9,14,26,.5);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);border:1px solid rgba(43,61,96,.7);text-shadow:0 0 10px #060911}
 #top{display:flex;justify-content:space-between;align-items:center}
 #clock{font-size:32px;line-height:1.1;font-weight:600;font-variant-numeric:tabular-nums}
 #event{min-height:72px;margin:8px 0 10px;color:var(--ink);font-size:15px;line-height:1.5}
@@ -55,15 +55,18 @@ canvas.drag{cursor:grabbing}
 #plot text{font:13px "Space Grotesk",system-ui,sans-serif;fill:var(--soft)}
 #time{width:100%;height:32px;margin:2px 0 0;accent-color:var(--amber);cursor:pointer}
 #crew{position:relative}
-#menu{position:absolute;left:0;bottom:54px;display:grid;gap:6px;width:320px;padding:8px;border-radius:18px;background:rgba(9,14,26,.96);border:1px solid #2b3d60;pointer-events:auto;z-index:2}
+#menu{position:absolute;left:0;bottom:54px;display:grid;gap:6px;width:320px;padding:8px;border-radius:18px;background:rgba(9,14,26,.62);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);border:1px solid rgba(43,61,96,.7);pointer-events:auto;z-index:2}
 #menu button{display:flex;align-items:center;gap:9px;width:100%;border-radius:12px;text-align:left;border-color:transparent;font-size:14px;color:var(--soft)}
 #menu b{color:var(--ink);font-weight:600}#menu i{flex:none;width:10px;height:10px;border-radius:5px}
 #menu button[aria-pressed=true]{background:#12343a;border-color:var(--cyan);color:var(--soft)}
+#menu button:disabled{opacity:.38;cursor:not-allowed}
+#lock{margin:2px 6px 4px;font-size:13px;line-height:1.4;color:var(--soft)}
 #open.busy{border-color:var(--cyan);color:var(--cyan)}
 [hidden]{display:none!important}
 button:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
-small{font-size:13px;line-height:1.35;color:var(--soft);margin-left:auto;max-width:400px;text-align:right;padding:6px 10px;border-radius:10px;background:rgba(6,9,17,.78)}
-@media(max-width:1450px){small{margin:0;width:100%;max-width:none;text-align:left}#read{bottom:132px}}
+small span{display:block;white-space:nowrap}
+small{font-size:13px;line-height:1.35;color:var(--soft);margin-left:auto;max-width:none;text-align:right;padding:6px 10px;border-radius:10px;background:rgba(6,9,17,.78)}
+@media(max-width:1450px){small{margin:0;width:100%;max-width:none;text-align:left}small span{white-space:normal;display:inline}small span+span::before{content:' '}#read{bottom:132px}}
 @media(max-width:600px){header,#read,footer{left:16px;right:16px}header{top:16px}#key{right:auto;left:16px;top:130px;text-align:left;display:flex;gap:20px;font-size:13px}#key b{font-size:17px}#key div+div{margin:0}footer{bottom:12px;gap:7px 6px}button{padding:0 11px;font-size:14px}.z,#fit{display:none}small{padding:0;background:none}#read{bottom:186px}#crew{position:static}#menu{position:fixed;left:16px;right:16px;bottom:178px;width:auto}#night{left:16px;right:16px;top:auto;bottom:178px;width:auto;padding:12px 14px 6px}#clock{font-size:24px}#event{min-height:44px;margin:4px 0 6px;font-size:14px;line-height:1.4}#night dd{font-size:17px}#plot{height:58px}body.late #read{display:none}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600&display=swap" rel="stylesheet">
@@ -71,7 +74,7 @@ small{font-size:13px;line-height:1.35;color:var(--soft);margin-left:auto;max-wid
 <body>
 <canvas id="c" aria-label="Particle map of Edmonton that sharpens into power lines wherever you point"></canvas>
 <header>
-  <h1>Edmonton, Unobserved</h1>
+  <h1>Every light in Edmonton, until you look</h1>
   <p id="hint">Gathering the city's power lines.</p>
 </header>
 <div id="key" hidden>
@@ -82,8 +85,8 @@ small{font-size:13px;line-height:1.35;color:var(--soft);margin-left:auto;max-wid
 <section id="night" hidden aria-label="January 13, 2024">
   <div id="top"><b id="clock"></b><button id="run" aria-label="Pause">Pause</button></div>
   <p id="event" aria-live="polite"></p>
-  <dl><div><dt>Edmonton's load</dt><dd id="mw"></dd></div><div><dt>Outside</dt><dd id="deg"></dd></div></dl>
-  <svg id="plot" role="img" aria-label="Edmonton's load through the day, with a usual winter evening for comparison"></svg>
+  <dl><div><dt>Power in use</dt><dd id="mw"></dd></div><div><dt>Outside</dt><dd id="deg"></dd></div></dl>
+  <svg id="plot" role="img" aria-label="Edmonton's power use through the day, with a usual winter evening for comparison"></svg>
   <input id="time" type="range" min="720" max="1435" step="5" aria-label="Time of day">
 </section>
 <footer>
@@ -97,6 +100,7 @@ small{font-size:13px;line-height:1.35;color:var(--soft);margin-left:auto;max-wid
       <button id="bots" aria-pressed="false"><i style="background:#ffc74d"></i><b>Drones</b>keep lines in focus</button>
       <button id="imps" aria-pressed="false"><i style="background:#9eff38"></i><b>Gremlins</b>eat reality, so catch them</button>
       <button id="demons" aria-pressed="false"><i style="background:#ff6a1f"></i><b>Demons</b>fight the blackout</button>
+      <p id="lock" hidden>On January 13, each firefly is 3 MW of power the city is using. Your other bots come back when you leave that night.</p>
       <button id="flies" aria-pressed="false"><i style="background:#f3e6ff"></i><b>Fireflies</b>the city using power</button>
     </div>
   </div>
@@ -104,14 +108,14 @@ small{font-size:13px;line-height:1.35;color:var(--soft);margin-left:auto;max-wid
   <button id="in" class="z" aria-label="Zoom in">+</button>
   <button id="out" class="z" aria-label="Zoom out">−</button>
   <button id="fit">Whole map</button>
-  <small>Real: power lines, load, weather and figures, from EPCOR via Edmonton Open Data, AESO and Environment Canada. The river is approximate. The rest is imagined.</small>
+  <small><span>Real: power lines, power use, weather and figures.</span><span>Sources: EPCOR via Edmonton Open Data, AESO, Environment Canada.</span><span>The river is approximate. Everything else is imagined.</span></small>
 </footer>
 <script>
 {
 const $=id=>document.getElementById(id),cv=$('c'),hint=t=>{$('hint').textContent=t};
 const gl=cv.getContext('webgl',{antialias:false,alpha:false});
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const UNIT=14500,SPAN=3.2,START='The grid is everywhere at once until you look at it.';
+const UNIT=14500,SPAN=3.2,START='The grid is everywhere at once. Look, and it picks a place.';
 let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
 
 const start=(records,meta,twins,jan)=>{
@@ -609,8 +613,11 @@ $('flies').onclick=()=>{const w=swarmed;w.on=!w.on;
 $('jan').hidden=!jan;
 $('jan').onclick=()=>{
   const L=late;L.on=!L.on;$('jan').setAttribute('aria-pressed',L.on);$('night').hidden=!L.on;document.body.classList.toggle('late',L.on);
-  if(L.on){L.now=900;L.shown=L.event=-1;tossed.fill(0);plot();runs(!still);if(!swarmed.on){L.flies=true;$('flies').click()}hint('One light for every '+jan.mw_per_light+' megawatts Edmonton is using.')}
-  else{runs(false);if(L.flies&&swarmed.on)$('flies').click();L.flies=false;hint(rest())}};
+  const others=['bots','imps','demons'],lock=on=>{for(const i of [...others,'flies'])$(i).disabled=on;$('lock').hidden=!on};
+  if(L.on){L.now=900;L.shown=L.event=-1;tossed.fill(0);plot();runs(!still);
+    L.paused=others.filter(i=>$(i).getAttribute('aria-pressed')==='true');L.paused.forEach(i=>$(i).click());
+    if(!swarmed.on){L.flies=true;$('flies').click()}lock(true);hint('One light for every '+jan.mw_per_light+' megawatts Edmonton is using.')}
+  else{runs(false);lock(false);if(L.flies&&swarmed.on)$('flies').click();L.flies=false;(L.paused||[]).forEach(i=>$(i).click());L.paused=[];hint(rest())}};
 $('run').onclick=()=>{if(late.now>=1435)late.now=900;runs(!late.run)};
 $('time').oninput=()=>{runs(false);late.now=+$('time').value;late.shown=-1};
 addEventListener('resize',()=>{if(late.on){plot();late.shown=-1}});
